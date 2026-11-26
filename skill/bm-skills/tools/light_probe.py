@@ -284,6 +284,112 @@ def format_compare(comparison: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
+    """Frame-sequence comparison: the unit of lighting acceptance is the whole shot.
+
+    Requires that source and render are already registered frame-by-frame (same
+    index, same raster, same camera). This tool does NOT verify registration or that
+    the sampled regions cover the same physical surface; it only measures tone.
+    """
+    source_dir = Path(args.source_dir).expanduser().resolve()
+    render_dir = Path(args.render_dir).expanduser().resolve()
+    for directory in (source_dir, render_dir):
+        if not directory.is_dir():
+            raise ProbeError(f"not a directory: {directory}")
+    if args.end is None:
+        raise ProbeError("batch mode needs --end")
+    if args.step < 1:
+        raise ProbeError("--step must be >= 1")
+
+    rows = []
+    missing = []
+    for index in range(args.start, args.end + 1, args.step):
+        try:
+            source_name = args.source_template % index
+        except (TypeError, ValueError) as exc:
+            raise ProbeError(f"bad --source-template: {exc}") from None
+        try:
+            render_name = args.render_template % (index + args.render_offset)
+        except (TypeError, ValueError) as exc:
+            raise ProbeError(f"bad --render-template: {exc}") from None
+        source_path = source_dir / source_name
+        render_path = render_dir / render_name
+        if not source_path.is_file() or not render_path.is_file():
+            missing.append({"index": index, "source": source_path.is_file(), "render": render_path.is_file()})
+            continue
+        source = measure(source_path, regions)
+        render = measure(render_path, regions)
+        if (source["width"], source["height"]) != (render["width"], render["height"]):
+            raise ProbeError(f"raster mismatch at frame {index}: {source['width']}x{source['height']} vs "
+                             f"{render['width']}x{render['height']}")
+        comparison = compare(source, render)
+        rows.append({"index": index, "source": source, "render": render, "comparison": comparison})
+
+    if not rows:
+        raise ProbeError("no frame pair found; check templates, offset and range")
+
+    metrics = ("black_level_p1", "shadow_p10", "median_p50", "highlight_p99", "contrast_stops_p10_p90")
+    aggregate_metrics = {}
+    for key in metrics:
+        source_mean = float(np.mean([row["source"]["global"][key] for row in rows]))
+        render_mean = float(np.mean([row["render"]["global"][key] for row in rows]))
+        aggregate_metrics[key] = {
+            "source_mean": source_mean,
+            "render_mean": render_mean,
+            "delta": render_mean - source_mean,
+            "delta_pct": pct_delta(source_mean, render_mean),
+            "mae": float(np.mean([abs(row["comparison"]["global"][key]["delta"]) for row in rows])),
+        }
+    failing = [row["index"] for row in rows if row["comparison"]["verdict"] != "pass"]
+    aggregate = {
+        "frames_compared": len(rows),
+        "frames_missing": missing,
+        "failing_frames": failing,
+        "metrics": aggregate_metrics,
+        "verdict": "pass" if not failing else "needs_repair",
+        "note": "distribution comparison only; registration, camera and receiving-surface identity are NOT verified here",
+    }
+    document = {"mode": "batch", "thresholds": THRESHOLDS, "aggregate": aggregate,
+                "frames": [{"index": row["index"], "comparison": row["comparison"]} for row in rows]}
+
+    if args.csv:
+        with Path(args.csv).expanduser().open("w", encoding="utf-8", newline="") as stream:
+            stream.write("frame,metric,source,render,delta,delta_pct\n")
+            for row in rows:
+                for key in metrics:
+                    value = row["comparison"]["global"][key]
+                    stream.write(f"{row['index']},{key},{value['source']:.4f},{value['render']:.4f},"
+                                 f"{value['delta']:.4f},{'' if value['delta_pct'] is None else round(value['delta_pct'], 3)}\n")
+    if args.report:
+        lines = ["# 整镜灯光对比（frame-sequence）", "",
+                 f"- frames compared: {len(rows)}  missing: {len(missing)}",
+                 f"- range: {args.start}..{args.end} step {args.step}",
+                 "- 比对的是**分布**；机位/几何/接收面是否对齐不由本工具保证。", "",
+                 "| 指标 | 原片均值 | 渲染均值 | 误差% | 逐帧绝对误差均值 |", "|---|---:|---:|---:|---:|"]
+        for key in metrics:
+            value = aggregate_metrics[key]
+            pct = "" if value["delta_pct"] is None else f"{value['delta_pct']:+.1f}"
+            lines.append(f"| {key} | {value['source_mean']:.2f} | {value['render_mean']:.2f} | {pct} | {value['mae']:.2f} |")
+        lines += ["", f"- failing frames: {len(failing)}" + (f" (first: {failing[:8]})" if failing else ""),
+                  f"- verdict: **{aggregate['verdict']}**"]
+        Path(args.report).expanduser().write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    print(f"frames compared: {len(rows)}  missing: {len(missing)}")
+    print("metric                    source      render      delta%      MAE")
+    for key in metrics:
+        value = aggregate_metrics[key]
+        pct = "" if value["delta_pct"] is None else f"{value['delta_pct']:+.1f}"
+        print(f"{key:<24} {value['source_mean']:9.2f} {value['render_mean']:10.2f} {pct:>9} {value['mae']:9.2f}")
+    print(f"failing frames: {len(failing)}  verdict: {aggregate['verdict']}")
+    if missing:
+        print(f"WARN: {len(missing)} frame(s) missing; first: {missing[0]}")
+    if args.out:
+        Path(args.out).expanduser().write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n",
+                                               encoding="utf-8")
+        print(f"report: {args.out}")
+    return 0 if aggregate["verdict"] == "pass" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--image", help="single image to measure")
@@ -292,9 +398,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--samples", help="region JSON: {regions:[{name,rect,role}]}")
     parser.add_argument("--out", help="write JSON report here")
     parser.add_argument("--plan-out", help="with compare: write first-order lighting plan here")
+    batch_group = parser.add_argument_group("batch (whole-shot) mode")
+    batch_group.add_argument("--source-dir", help="directory of source frames")
+    batch_group.add_argument("--render-dir", help="directory of whitebox render frames")
+    batch_group.add_argument("--start", type=int, default=0, help="first source_frame_index (default 0)")
+    batch_group.add_argument("--end", type=int, help="last source_frame_index (inclusive)")
+    batch_group.add_argument("--step", type=int, default=1)
+    batch_group.add_argument("--source-template", default="f%06d.jpg", help="printf template for source file names")
+    batch_group.add_argument("--render-template", default="%04d.png", help="printf template for render file names")
+    batch_group.add_argument("--render-offset", type=int, default=1,
+                             help="added to the source index to build the render frame number (default 1)")
+    batch_group.add_argument("--csv", help="per-frame metric CSV")
+    batch_group.add_argument("--report", help="markdown summary")
     args = parser.parse_args(argv)
     try:
         regions = load_regions(Path(args.samples).expanduser().resolve() if args.samples else None)
+        if args.source_dir or args.render_dir:
+            if not (args.source_dir and args.render_dir):
+                raise ProbeError("batch mode needs both --source-dir and --render-dir")
+            return batch(args, regions)
         if args.image:
             document = {"mode": "single", "measurement": measure(Path(args.image).expanduser().resolve(), regions)}
             print(format_single(document["measurement"]))

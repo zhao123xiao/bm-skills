@@ -64,6 +64,22 @@
 
 用法：先按 `exposure_ev_delta` 改曝光、渲 1 帧重量；然后把 fill/bounce 与 world 同乘一个系数再渲 1 帧；两轮内没收敛就说明主因不是这两项（去查灯位/几何）。**不要一次性把三个系数同时乘上去**。
 
+### 整镜批量（frame-sequence）
+
+单帧只够定位问题，整镜才是验收单位：
+
+```bash
+python tools/light_probe.py \
+  --source-dir measurement/frames/all-frames --source-template "f%06d.jpg" \
+  --render-dir renders/s01 --render-template "%04d.png" --render-offset 1 \
+  --start 0 --end 143 \
+  --out s01-comparison.json --csv s01-comparison.csv --report s01-comparison.md
+```
+
+- `--render-offset 1` 对应"Blender 第 1 帧 = 源索引 0"的常见对位；编号不同就改 template/offset。
+- 输出：整镜均值、逐帧误差、失败帧列表；退出码 0=全过、1=需要返修。
+- **能力边界**：它只比较两边的亮度分布，**不验证机位、几何、接收面是否真的对齐**。同栅格 ≠ 同表面。几何/相机未对齐时，结论只能写"分布对比"，不能写"逐像素光一致"。
+
 ## 6. 本项目实测（霸主-tar10，S01，交付栅格 2592×1080，144 帧均值）
 
 同一 `.blend`、同一机位、**只改灯光**，前后各渲 144 帧，与原片同帧索引比分布（逐像素比无意义，见下文"几何未对齐"）：

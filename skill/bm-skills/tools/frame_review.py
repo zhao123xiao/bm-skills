@@ -18,6 +18,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from datetime import datetime, timezone
 from jsonschema import Draft202012Validator, FormatChecker
 from fractions import Fraction
 from pathlib import Path
@@ -143,7 +144,10 @@ def reuse_source_frames(manifest_path, expected_digest, source, shots_path, shot
     try:
         rows = [json.loads(line) for line in data.splitlines()]
         h = rows[0]
-        if not isinstance(h, dict) or h.get("protocol") != "bm-measurement-frame-package/1.0" or h.get("record_type") != "package":
+        protocol = h.get("protocol") if isinstance(h, dict) else None
+        if not isinstance(h, dict) or protocol not in ("bm-measurement-frame-package/1.0",
+                                                       "bm-measurement-frame-package/2.0") \
+                or h.get("record_type") != "package":
             raise ReviewError("unexpected source-package header")
         if not all(h.get(k) == source[v] for k, v in (("source_sha256", "sha256"), ("width", "width"), ("height", "height"), ("time_base", "time_base"), ("decoded_frames", "decoded_frames"))):
             raise ReviewError("source-package video identity, dimensions, timeline or count differs")
@@ -154,6 +158,7 @@ def reuse_source_frames(manifest_path, expected_digest, source, shots_path, shot
         shot_for = [shot["id"] for shot in shots for _ in range(shot["source_index0_start"], shot["source_index0_end"] + 1)]
         if len(rows) != 1 + len(shot_for):
             raise ReviewError("source-package row count mismatch")
+        v2 = protocol.endswith("2.0")
         for i, row in enumerate(rows[1:]):
             if not isinstance(row, dict) or row.get("record_type") != "frame" or type(row.get("pts")) is not int:
                 raise ReviewError(f"invalid source-package row {i}")
@@ -163,14 +168,21 @@ def reuse_source_frames(manifest_path, expected_digest, source, shots_path, shot
             if abs(Fraction(row["pts"]) * Fraction(h["time_base"]) - Fraction(str(source["frame_timestamps_sec"][i]))) > Fraction(51, 100000000):
                 raise ReviewError(f"source-package PTS differs at {i}")
             rel = Path(row["frame_path"])
-            canonical = Path("frames") / shot_for[i] / f"f{i:06d}.png"
+            if v2:
+                canonical = Path("frames") / "all-frames" / f"f{i:06d}.jpg"
+                recorded = row.get("frame_sha256")
+            else:
+                canonical = Path("frames") / shot_for[i] / f"f{i:06d}.png"
+                recorded = row.get("frame_sha256")
             original = (mp.parent / rel).resolve()
             if rel != canonical or not original.is_relative_to(mp.parent) or not original.is_file():
                 raise ReviewError(f"invalid source-package frame path at {i}")
             target = directory / f"frame_{i:08d}.png"
             shutil.copyfile(original, target)  # never share a writable inode with the measurement evidence
-            if sha256(target) != row.get("frame_sha256"):
-                raise ReviewError(f"source-package PNG digest differs at {i}")
+            # v2 stores the trusted frame as JPEG; PIL opens by content, and the digest
+            # below is the manifest's own frame_sha256 either way.
+            if sha256(target) != recorded:
+                raise ReviewError(f"source-package frame digest differs at {i}")
         return {"mode": "verified_m0_copy", "manifest_sha256": expected_digest, "ffmpeg_version": h["ffmpeg_version"], "frames": len(shot_for)}
     except (ValueError, KeyError, TypeError, IndexError, ZeroDivisionError, UnicodeError) as exc:
         raise ReviewError(f"invalid source-package manifest: {exc}") from None
@@ -241,6 +253,22 @@ def prepare(args) -> int:
     digest = getattr(args, "source_package_sha256", None)
     if bool(cache) != bool(digest):
         raise ReviewError("provide both --source-package and its independently locked --source-package-sha256")
+    # Peak-space preflight: three native PNG sets (source, whitebox, stacked comparison)
+    # are written before the review; a 5184x2160/472-frame shot is several GB.
+    peak_estimate = int(source["decoded_frames"] * source["width"] * source["height"] * 0.25 * 3)
+    anchor = Path(args.out).expanduser().resolve()
+    if not anchor.exists():
+        anchor = anchor.parent
+    free = shutil.disk_usage(anchor).free
+    print(f"PEAK ESTIMATE: {peak_estimate / 1024 ** 3:.2f} GB for {source['decoded_frames']} frames "
+          f"({source['width']}x{source['height']}, source+whitebox+comparison PNG); free {free / 1024 ** 3:.2f} GB")
+    limit_gb = getattr(args, "max_peak_gb", None)
+    if limit_gb is not None and peak_estimate > float(limit_gb) * 1024 ** 3:
+        raise ReviewError(f"estimated peak {peak_estimate / 1024 ** 3:.2f} GB exceeds --max-peak-gb {limit_gb}; "
+                          "review a shorter range or free space first")
+    if free < peak_estimate * 1.15 and not getattr(args, "allow_tight_space", False):
+        raise ReviewError(f"insufficient free space: need ~{peak_estimate * 1.15 / 1024 ** 3:.2f} GB, "
+                          f"free {free / 1024 ** 3:.2f} GB. Free space or pass --allow-tight-space.")
     # Decode each input independently in native raster order. Never put both videos
     # through a timestamp-synchronizing filter graph: that can duplicate/drop frames.
     # No scale/SAR normalization is allowed; comparison panels preserve decoded pixels.
@@ -304,6 +332,7 @@ def prepare(args) -> int:
                 "comparison_layout": "whitebox_top_source_bottom",
                 "comparison_warning": "Review panels require equal decoded raster dimensions/SAR. The validator compares images at native raster without resampling; differing source/render geometry is blocked.",
                 "comparison_width": w, "comparison_height": h * 2,
+                "peak_estimate_bytes": peak_estimate,
                 "pixel_transform": "none; native decoded raster; whitebox panel above source panel", "shot_count": len(shots),
                 "shots": shots, "expected_frame_reviews": n, "frames": records}
     if contract:
@@ -340,6 +369,50 @@ python tools/frame_review.py validate --manifest manifest.json --reviews reviews
     return 0
 
 
+def prune(args) -> int:
+    """Delete the three native PNG sets only after a passing validation, and keep a receipt."""
+    manifest_path = Path(args.manifest).resolve()
+    reviews_path = Path(args.reviews).resolve()
+    guard = argparse.Namespace(manifest=str(manifest_path), reviews=str(reviews_path),
+                               require_pass=False, report=None, evidence_dir=None)
+    status = validate(guard)
+    if status != 0:
+        print("ERROR: validation did not pass; refusing to prune review evidence", file=sys.stderr)
+        return status
+    root = manifest_path.parent
+    receipt = root / "prune-receipt.json"
+    if receipt.exists():
+        print("nothing to prune: prune-receipt.json already present")
+        return 0
+    removed = []
+    total_files = 0
+    total_bytes = 0
+    for name in ("frames", "source_frames", "whitebox_frames"):
+        directory = root / name
+        if not directory.is_dir():
+            continue
+        files = [path for path in directory.rglob("*") if path.is_file()]
+        size = sum(path.stat().st_size for path in files)
+        removed.append({"path": name, "files": len(files), "bytes": size})
+        total_files += len(files)
+        total_bytes += size
+        shutil.rmtree(directory)
+    payload = {
+        "protocol": "bm-review-prune/1",
+        "manifest": manifest_path.name,
+        "manifest_sha256": sha256(manifest_path),
+        "pruned_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "removed": removed,
+        "total_files": total_files,
+        "total_bytes": total_bytes,
+        "note": "native pixel evidence removed after a passing validation; comparison hashes stay in the manifest; "
+                "later validate runs skip the panel check because this receipt matches the manifest",
+    }
+    receipt.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"PRUNED {total_files} files / {total_bytes / 1024 ** 3:.2f} GB; receipt {receipt}")
+    return 0
+
+
 def validate(args) -> int:
     try:
         manifest_path = Path(args.manifest).resolve()
@@ -347,6 +420,18 @@ def validate(args) -> int:
         raw = json.loads(Path(args.reviews).read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or not isinstance(raw, dict):
             raise ValueError("manifest and reviews must be JSON objects")
+        pruned = False
+        receipt_path = manifest_path.parent / "prune-receipt.json"
+        if receipt_path.is_file():
+            try:
+                receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                pruned = receipt.get("manifest_sha256") == sha256(manifest_path)
+            except (OSError, UnicodeError, json.JSONDecodeError, TypeError):
+                pruned = False
+            if pruned:
+                print("WARN: native frame evidence was pruned after a successful validation; "
+                      "pixel-level panel check is skipped (receipt matches this manifest)",
+                      file=sys.stderr)
         reviewer = raw["reviewer"]
         records = raw["records"]
         review_protocol = raw.get("protocol")
@@ -484,6 +569,8 @@ def validate(args) -> int:
         if not all(isinstance(row.get(k), str) for k in ("comparison_image", "source_frame_image", "whitebox_frame_image")):
             print(f"ERROR: invalid frame evidence path for frame {row['source_index0']}")
             return 2
+        if pruned:
+            continue
         image = (manifest_path.parent / row["comparison_image"]).resolve()
         panel_paths = []
         for path_key, hash_key, label in (("source_frame_image", "source_frame_sha256", "source"),
@@ -750,7 +837,15 @@ def main(argv=None) -> int:
     p.add_argument("--aspect-tolerance", type=float, default=0.001)
     p.add_argument("--timeline-tolerance-frames", type=float, default=0.5,
                    help="maximum per-index presentation-time drift after origin alignment")
+    p.add_argument("--max-peak-gb", type=float,
+                   help="refuse to prepare if the estimated three-set peak exceeds this many GB")
+    p.add_argument("--allow-tight-space", action="store_true",
+                   help="continue even if free disk space is below the estimated peak (unsafe)")
     p.set_defaults(func=prepare)
+    pr = sub.add_parser("prune", help="after a passing validation, delete the three native PNG sets and keep a receipt")
+    pr.add_argument("--manifest", required=True)
+    pr.add_argument("--reviews", required=True, help="must pass validate before anything is deleted")
+    pr.set_defaults(func=prune)
     v = sub.add_parser("validate", help="validate complete AI reviews without scoring their visual truth")
     v.add_argument("--manifest", required=True)
     v.add_argument("--reviews", required=True)

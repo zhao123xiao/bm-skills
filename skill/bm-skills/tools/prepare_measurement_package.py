@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import struct
@@ -447,9 +448,14 @@ def build_package(args: argparse.Namespace) -> int:
                                        f"source {media['width']}x{media['height']}")
 
                 native_relative = ""
+                native_sha256 = None
+                native_bytes = None
                 if source_index0 in keyframe_index_set:
                     native_relative = (KEYFRAME_DIR / f"f{source_index0:06d}.png").as_posix()
-                    shutil.move(str(image), out / native_relative)
+                    native_target = out / native_relative
+                    shutil.move(str(image), native_target)
+                    native_sha256 = sha256(native_target)
+                    native_bytes = native_target.stat().st_size
 
                 jpeg_relative = (ALL_FRAME_DIR / f"f{source_index0:06d}.jpg").as_posix()
                 jpeg_target = out / jpeg_relative
@@ -469,6 +475,8 @@ def build_package(args: argparse.Namespace) -> int:
                     "scene_id": shot.get("scene_id"),
                     "is_keyframe": source_index0 in keyframe_index_set,
                     "keyframe_path": native_relative or None,
+                    "keyframe_sha256": native_sha256,
+                    "keyframe_bytes": native_bytes,
                     "frame_path": jpeg_relative,
                     "frame_sha256": sha256(jpeg_target),
                     "file_bytes": jpeg_target.stat().st_size,
@@ -553,7 +561,7 @@ def parse_commitments(package: Path) -> dict[str, Any]:
     return {"package": package_row, "frames": rows}
 
 
-def verify_package(package: Path, source: Path | None, hashes: bool, check_source: bool) -> int:
+def verify_package(package: Path, source: Path | None, hashes: bool, check_source: bool, deep: bool = False) -> int:
     errors: list[str] = []
     warnings: list[str] = []
     commitments = parse_commitments(package)
@@ -576,12 +584,26 @@ def verify_package(package: Path, source: Path | None, hashes: bool, check_sourc
         if not jpeg.is_file():
             errors.append(f"missing all-frame file: {row['frame_path']}")
             continue
+        expected_name = f"f{row['source_frame_index']:06d}.jpg"
+        if jpeg.name != expected_name:
+            errors.append(f"all-frame path does not match its index: {row['frame_path']} (expected {expected_name})")
         if hashes and sha256(jpeg) != row.get("frame_sha256"):
             errors.append(f"hash mismatch: {row['frame_path']}")
         if row.get("keyframe_path"):
             png = package / row["keyframe_path"]
             if not png.is_file():
                 errors.append(f"missing keyframe file: {row['keyframe_path']}")
+                continue
+            expected_png = f"f{row['source_frame_index']:06d}.png"
+            if png.name != expected_png:
+                errors.append(f"keyframe path does not match its index: {row['keyframe_path']} (expected {expected_png})")
+            if hashes:
+                recorded = row.get("keyframe_sha256")
+                if not recorded:
+                    errors.append(f"manifest has no keyframe_sha256 for {row['keyframe_path']}; rebuild the package "
+                                  f"with 2.0.1+ so the measurement baseline is hash-covered")
+                elif sha256(png) != recorded:
+                    errors.append(f"keyframe hash mismatch: {row['keyframe_path']}")
 
     for relative in (KEYFRAME_DIR, ALL_FRAME_DIR):
         directory = package / relative
@@ -624,6 +646,11 @@ def verify_package(package: Path, source: Path | None, hashes: bool, check_sourc
         if indexed != len(rows):
             errors.append(f"full-frame-index.md indexes {indexed} rows, expected one per decoded frame ({len(rows)})")
 
+    if deep:
+        deep_errors, deep_warnings = verify_deep(package, rows)
+        errors.extend(deep_errors)
+        warnings.extend(deep_warnings)
+
     if check_source:
         if source is None or not source.is_file():
             errors.append("source video missing; cannot verify source hash")
@@ -645,6 +672,105 @@ def verify_package(package: Path, source: Path | None, hashes: bool, check_sourc
     print(f"VERIFY OK: {len(rows)} frames, {sum(1 for row in rows if row.get('is_keyframe'))} keyframes, "
           f"2 flat sets, {human_mb(total / 1024 / 1024)} on disk")
     return 0
+
+
+def verify_deep(package: Path, rows: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """Row-by-row checks that structure-only --verify deliberately does not make.
+
+    This is the difference between "the package is well formed" and "the measurement
+    handoff is ready": index rows must agree with the manifest frame by frame, and
+    every keyframe in the survey must carry a reason and a measurement scope instead
+    of the generator's ``pending`` placeholder.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    index_path = package / "full-frame-index.md"
+    if not index_path.is_file():
+        return [f"deep verify needs full-frame-index.md"], warnings
+
+    header: list[str] | None = None
+    index_map: dict[str, int] = {}
+    seen: list[int] = []
+    for line in index_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = split_table_row(stripped)
+        if header is None:
+            lowered = [cell.lower() for cell in cells]
+            if "source_frame_index" in lowered:
+                header = cells
+                index_map = {name.replace(" ", "_"): position for position, name in enumerate(lowered)}
+            continue
+        if all(set(cell) <= {"-", ":", " "} for cell in cells):
+            continue
+        index_cell = cells[index_map.get("source_frame_index", 0)].strip()
+        if not index_cell.isdigit():
+            continue
+        index = int(index_cell)
+        seen.append(index)
+        if index >= len(rows):
+            errors.append(f"full-frame-index row {index} is beyond decoded frames")
+            continue
+        row = rows[index]
+        path_cell = cells[index_map["jpeg_path"]].strip().strip("`") if "jpeg_path" in index_map else ""
+        if path_cell and path_cell != row["frame_path"]:
+            errors.append(f"index row {index}: jpeg_path {path_cell!r} != manifest {row['frame_path']!r}")
+        hash_cell = cells[index_map["jpeg_sha256"]].strip().strip("`") if "jpeg_sha256" in index_map else ""
+        if hash_cell and hash_cell != (row.get("frame_sha256") or ""):
+            errors.append(f"index row {index}: jpeg_sha256 disagrees with manifest")
+        native_cell = cells[index_map["native_png_path"]].strip().strip("`") if "native_png_path" in index_map else ""
+        if native_cell and native_cell != (row.get("keyframe_path") or ""):
+            errors.append(f"index row {index}: native_png_path {native_cell!r} != manifest "
+                          f"{row.get('keyframe_path')!r}")
+        keyframe_cell = cells[index_map["keyframe"]].strip().lower() if "keyframe" in index_map else ""
+        if keyframe_cell:
+            expects = row.get("is_keyframe", False)
+            got = keyframe_cell in {"yes", "y", "true", "1"}
+            if got != expects:
+                errors.append(f"index row {index}: keyframe flag disagrees with manifest")
+
+    if seen != list(range(len(rows))):
+        missing = sorted(set(range(len(rows))) - set(seen))
+        duplicates = sorted({value for value in seen if seen.count(value) > 1})
+        if missing:
+            errors.append(f"full-frame-index misses {len(missing)} frame rows (first: {missing[:5]})")
+        if duplicates:
+            errors.append(f"full-frame-index repeats frame rows: {duplicates[:5]}")
+
+    survey_path = package / "keyframe-survey.md"
+    if survey_path.is_file():
+        survey_header: list[str] | None = None
+        survey_map: dict[str, int] = {}
+        keyframe_rows = 0
+        for line in survey_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                continue
+            cells = split_table_row(stripped)
+            if survey_header is None:
+                lowered = [cell.lower() for cell in cells]
+                if "keyframe_id" in lowered:
+                    survey_header = cells
+                    survey_map = {name.replace(" ", "_"): position for position, name in enumerate(lowered)}
+                continue
+            if all(set(cell) <= {"-", ":", " "} for cell in cells):
+                continue
+            first = cells[survey_map.get("keyframe_id", 0)].strip()
+            if not first.upper().startswith("K"):
+                continue
+            keyframe_rows += 1
+            reason = cells[survey_map["selection_reason"]].strip() if "selection_reason" in survey_map else ""
+            scope = cells[survey_map["measurements_enabled"]].strip() if "measurements_enabled" in survey_map else ""
+            if not reason or reason.lower() == "pending":
+                errors.append(f"survey keyframe {first}: selection reason is empty/pending")
+            if not scope or scope.lower() == "pending":
+                errors.append(f"survey keyframe {first}: measurements enabled is empty/pending")
+        expected = sum(1 for row in rows if row.get("is_keyframe"))
+        if keyframe_rows != expected:
+            errors.append(f"keyframe-survey lists {keyframe_rows} keyframes, manifest marks {expected}")
+
+    return errors, warnings
 
 
 def split_table_row(line: str) -> list[str]:
@@ -708,7 +834,7 @@ def validate_issues(package: Path, strict: bool = True) -> dict[str, Any]:
         except IndexError:
             errors.append(f"issues.md row truncated: {line.strip()[:90]}")
             continue
-        issue_id = issue.get("issue_id", "")
+        issue_id = issue.get("issue_id", "").strip()
         if not issue_id or issue_id.startswith("I-XXX"):
             continue
         frame_text = issue.get("frame_path", "").strip().strip("`")
@@ -717,40 +843,62 @@ def validate_issues(package: Path, strict: bool = True) -> dict[str, Any]:
         severity = issue.get("severity", "").strip()
         status = issue.get("status", "").strip()
 
-        if severity and severity not in SEVERITIES:
-            errors.append(f"{issue_id}: unexpected severity {severity!r}")
-        if status and status not in STATUSES:
-            errors.append(f"{issue_id}: unexpected status {status!r}")
+        if not re.fullmatch(r"I-\d{3,}", issue_id):
+            errors.append(f"{issue_id!r}: issue_id must match I-001 style")
+        if severity not in SEVERITIES:
+            errors.append(f"{issue_id}: severity must be one of {SEVERITIES}, got {severity!r}")
+        if status not in STATUSES:
+            errors.append(f"{issue_id}: status must be one of {STATUSES}, got {status!r}")
 
-        target = package / frame_text
+        allowed = (KEYFRAME_DIR.as_posix() + "/", ALL_FRAME_DIR.as_posix() + "/")
+        target: Path | None = None
         if not frame_text:
             errors.append(f"{issue_id}: frame_path is empty")
-        elif not target.is_file():
-            errors.append(f"{issue_id}: frame_path does not exist: {frame_text}")
+        elif "\\" in frame_text or frame_text.startswith("/") or ".." in Path(frame_text).parts:
+            errors.append(f"{issue_id}: frame_path must be a relative posix path without '..': {frame_text!r}")
+        elif not frame_text.startswith(allowed):
+            errors.append(f"{issue_id}: frame_path must live under {allowed[0]} or {allowed[1]}: {frame_text!r}")
+        elif not FRAME_FILE.fullmatch(Path(frame_text).name):
+            errors.append(f"{issue_id}: frame_path must end with f%06d.png/jpg: {frame_text!r}")
         else:
-            match = FRAME_FILE.fullmatch(target.name)
-            if match and frame_index.isdigit() and int(match.group(1)) != int(frame_index):
-                errors.append(f"{issue_id}: frame={frame_index} disagrees with file name {target.name}")
+            target = package / frame_text
+            resolved = target.resolve()
+            package_root = package.resolve()
+            if not str(resolved).startswith(str(package_root) + os.sep):
+                errors.append(f"{issue_id}: frame_path escapes the package: {frame_text!r}")
+                target = None
+            elif not target.is_file():
+                errors.append(f"{issue_id}: frame_path does not exist: {frame_text}")
+                target = None
 
-        if not bbox_text or bbox_text.lower() in ("none", "n/a"):
-            warnings.append(f"{issue_id}: bbox_px is empty; whole-frame claim should use 0,0,{package_row_width(package)},{package_row_height(package)}")
+        if target is not None:
+            match = FRAME_FILE.fullmatch(target.name)
+            if not frame_index.isdigit():
+                errors.append(f"{issue_id}: frame must be an integer source_frame_index, got {frame_index!r}")
+            elif match and int(match.group(1)) != int(frame_index):
+                errors.append(f"{issue_id}: frame={frame_index} disagrees with file name {target.name}")
+            if frame_text.startswith(allowed[0]) and target.suffix.lower() != ".png":
+                errors.append(f"{issue_id}: keyframes ledger path must be a .png native frame")
+            if frame_text.startswith(allowed[1]) and target.suffix.lower() not in (".jpg", ".jpeg"):
+                errors.append(f"{issue_id}: all-frames ledger path must be a .jpg frame")
+
+        if not bbox_text:
+            errors.append(f"{issue_id}: bbox_px is required (whole-frame claim uses 0,0,{package_row_width(package)},"
+                          f"{package_row_height(package)})")
         else:
-            try:
-                parts = [int(float(part)) for part in re.split(r"[,\s]+", bbox_text) if part]
-            except ValueError:
-                errors.append(f"{issue_id}: bbox_px is not numeric: {bbox_text!r}")
-                parts = []
-            if len(parts) != 4:
-                if parts:
-                    errors.append(f"{issue_id}: bbox_px needs 4 values (x,y,w,h), got {len(parts)}")
+            parts = [part.strip() for part in bbox_text.split(",")]
+            if len(parts) != 4 or any(not re.fullmatch(r"\d+", part) for part in parts):
+                errors.append(f"{issue_id}: bbox_px must be four non-negative integers 'x,y,w,h' "
+                              f"(no decimals, no other separators): {bbox_text!r}")
             else:
-                x, y, width, height = parts
+                x, y, width, height = (int(part) for part in parts)
                 if width <= 0 or height <= 0:
                     errors.append(f"{issue_id}: bbox width/height must be positive")
-                if x < 0 or y < 0:
-                    errors.append(f"{issue_id}: bbox origin must be non-negative")
-                if target.is_file():
+                if target is not None:
                     frame_w, frame_h = package_frame_size(package)
+                    decoded = package_decoded_frames(package)
+                    if decoded and int(frame_index) >= decoded:
+                        errors.append(f"{issue_id}: frame {frame_index} is beyond decoded frames ({decoded})")
                     if frame_w and (x + width > frame_w or y + height > frame_h):
                         errors.append(f"{issue_id}: bbox exceeds frame {frame_w}x{frame_h}")
         issues.append(issue)
@@ -768,6 +916,21 @@ def validate_issues(package: Path, strict: bool = True) -> dict[str, Any]:
                 errors.append(f"derived image outside the two frame sets: {relative}")
 
     return {"errors": errors, "warnings": warnings, "issues": issues, "path": str(path)}
+
+
+def package_decoded_frames(package: Path) -> int:
+    manifest = package / "manifest.jsonl"
+    try:
+        with manifest.open("r", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                document = json.loads(line)
+                if document.get("record_type") == "package":
+                    return int(document.get("decoded_frames") or 0)
+    except (OSError, json.JSONDecodeError, ValueError):
+        return 0
+    return 0
 
 
 def package_frame_size(package: Path) -> tuple[int, int]:
@@ -797,7 +960,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--verify", action="store_true", help="verify an existing package instead of building one")
-    parser.add_argument("--verify-hashes", action="store_true", help="with --verify: re-hash every JPEG")
+    parser.add_argument("--verify-hashes", action="store_true",
+                        help="with --verify: re-hash every JPEG and every keyframe PNG")
+    parser.add_argument("--verify-deep", action="store_true",
+                        help="with --verify: row-by-row index/manifest check and M0 keyframe-reason check")
     parser.add_argument("--check-source", action="store_true", help="with --verify: re-hash the source video")
     args = parser.parse_args(argv)
     try:
@@ -808,7 +974,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise PackageError("--check-source requires --video")
             return verify_package(Path(args.out).expanduser().resolve(),
                                   Path(args.video).expanduser().resolve() if args.video else None,
-                                  hashes=args.verify_hashes, check_source=args.check_source)
+                                  hashes=args.verify_hashes, check_source=args.check_source, deep=args.verify_deep)
         if not args.video or not args.shots or not args.out or not args.keyframes:
             raise PackageError("build mode requires --video, --shots, --out and --keyframes")
         return build_package(args)

@@ -581,7 +581,8 @@ def load_constraints(path: Path) -> dict[str, Any]:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ConstraintError(f"cannot read constraints: {exc}") from None
     if not document.get("focal", {}).get("focal_px"):
-        raise ConstraintError("constraints JSON has no focal_px; run detect first")
+        print("WARN: constraints carry no usable focal_px; running in plane-only mode "
+              "(no camera-space 3D, no heights).", file=sys.stderr)
     return document
 
 

@@ -50,7 +50,7 @@ measurement/
 
 契约与 Plan JSON 见 `skill/bm-skills/references/pipeline.md`；**资产测绘**见 `asset-survey.md` 与 `asset-survey-contract.md`（AS-01…AS-30，`tools/as_validate.py`）；镜头构图判据见 `shot-grammar.md`；多 Scene/多机位见 `multicam-edit.md`；AI全帧视觉流程见 `ai-frame-review.md`；已知问题/外部证据/WeKnora 对齐见 `known-issues-and-research-20261120.md`；常见坑（71 条）见 `pitfalls.md`；交付清单见 `delivery-checklist.md`。
 
-版本与变更：skill 当前 **2.0.0**（见 `skill/bm-skills/CHANGELOG.md`）；工具包同名版本由 `pyproject.toml` 与 MCP `serverInfo` 同步。
+版本与变更：skill 当前 **2.0.1**（见 `skill/bm-skills/CHANGELOG.md`）；工具包同名版本由 `pyproject.toml` 与 MCP `serverInfo` 同步。
 
 ## 安全与证据
 

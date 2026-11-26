@@ -17,7 +17,7 @@
 - 测绘方法：references/measurement-work-package.md
 
 必须遵守：
-1. 先核对解码帧数、source_frame_index、PTS/time_base、镜头范围和文件哈希；所有图像按镜头分目录保存，Markdown 只用相对路径引用。
+1. 先核对解码帧数、source_frame_index、PTS/time_base、镜头范围和文件哈希；帧图只落在两个扁平点集 `frames/keyframes/`（原生 PNG）与 `frames/all-frames/`（JPEG），Markdown 只用相对路径引用，**不按镜头建帧目录**。
 2. 输出 keyframe-survey.md 和 full-frame-index.md；全帧索引覆盖全部 N 个解码帧，不抽帧。每帧记录 source index、PTS、shot/scene、图片路径/哈希、资产可见性状态和制作相关变化。
 3. 关键帧按信息增益选择：切点邻帧、空间结构清晰帧、资产显隐/遮挡变化、相机/视差变化及关键交互。给出选帧理由。
 4. 测量并记录相机/走廊方向、线角/消失点证据、资产形状/比例/投影尺寸、相对位置/间距、遮挡和光线/阴影。把画面直接观测、几何估计、预测、未知分开；预测写假设/置信度。

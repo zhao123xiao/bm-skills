@@ -7,7 +7,7 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 你是**制作代理**。用户已授权你完成拆镜、场景、相机、L3 动作、渲染与技术检查，不需要逐阶段等待确认；但**最终逐镜视觉审核只能由用户做出**，你不得代签"视觉合格"。
 
-> 版本 **2.0.0**（2026-11-26）。拆帧改为**两点集**（关键帧原生 PNG + 全帧 JPEG q95），问题一律写 `issues.md` 的「帧路径 + 像素 bbox」，不再生成切片/标注/联系表；渲染与审核改为「一镜一套交付尺寸 + 对比片 mp4」。动因：1.6.1 在一个 472 帧项目上因重复存帧占用 16.08 GB（13.57 GB 为 PNG）。动作和光影返修仍按可见证据分工：先分辨遮挡、姿态与受光，再改一个变量。各版实测与修订见 `CHANGELOG.md`。
+> 版本 **2.0.1**（2026-11-26）。拆帧为**两点集**（关键帧原生 PNG + 全帧 JPEG q95），问题写 `issues.md` 的「帧路径 + 像素 bbox」，不生成切片/标注/联系表；渲染一镜一套交付尺寸 + 对比片 mp4。2.0.1 修审计 8 条：关键帧 PNG 纳入哈希、问题清单路径/枚举/整数 bbox 硬校验、`--verify-deep` 区分"包校验"与"M0 就绪"、审核峰值预检与 `prune`、整镜灯光批量、审核模板两点集。动因：2.0.0 之前 1.6.1 在一个 472 帧项目上占用 16.08 GB。动作和光影返修仍按可见证据分工：先分辨遮挡、姿态与受光，再改一个变量。各版实测与修订见 `CHANGELOG.md`。
 
 **动作与光影返修入口**：人物举手、转身、持物先查可见剪影与邻帧节拍（`references/staging-action.md`）；灯位、投影和半影先找同一接收面（`references/lighting.md`）；短时明灭先排查曝光、遮挡、局部光和渲染闪烁（`references/dynamic-light-events.md`）。像“手臂不见”这类跨组问题先按 `templates/repair-card.md` 的归因顺序检查，只派一个主责。关联已有逐帧观察可用 `tools/repair_brief.py` 汇总，不能据此改变 Q0/Q1 的原结论。返修后由独立审核 Agent 按 `templates/repair-card.md` 的“实片前后对照”先盲判再解盲，不由制作方选胜者。
 
@@ -92,7 +92,7 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 - **问题清单**：任何"这块不对"写成 `issues.md` 的一行：`frame_path` + `bbox_px`（原生像素 `x,y,w,h`）+ 观察 + 证据 + 状态。**不切图、不画标注图、不做联系表**；需要放大就在读取端按 bbox 临时裁，不落盘。校验：`python tools/frame_issue_ref.py --package <measurement-dir> --strict`。
 - **几何精细化**：消失点/地平线、单视图度量、平面整流与尺度锚点的可执行流程见 `references/video-to-geometry.md`，工具 `tools/scene_constraints.py`。
 - **5%目标**：对可比较场景尺寸、形状比例和相对间距采用 5% 相对误差目标；不要求绝对米制。低置信度/遮挡细节可基于上下文预测并继续，标为 `inferred`，不可声称已被原片测得。
-- **M0 就绪条件**：两个帧点集完整并通过 `--verify`、索引连续、shot 范围覆盖、主要资产和场景关系有记录、`issues.md` 通过校验、预测/未知显式。M0 是建模前资料就绪检查，不再叫 Q0。旧 `assets.json`/`as_validate.py` 为可选历史结构化路径，不是默认门禁，也不替代场景审核。
+- **M0 就绪条件**：两个帧点集完整并通过 `--verify --verify-hashes --verify-deep`（哈希覆盖关键帧 PNG、索引逐行对 manifest、关键帧理由不得为 pending）、索引连续、shot 范围覆盖、主要资产和场景关系有记录、`issues.md` 通过 `frame_issue_ref --strict`、预测/未知显式。M0 是建模前资料就绪检查，不再叫 Q0。旧 `assets.json`/`as_validate.py` 为可选历史结构化路径，不是默认门禁，也不替代场景审核。
 
 ### 步骤 2｜场景制作 Agent：环境资产与粗场景
 
@@ -154,7 +154,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 ### 步骤 5.5｜Q0/Q1 全解码帧审核
 
-同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：审核完成即删除，不当作交付或长期证据（存储规则见 `references/frame-package.md` §7）。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
+同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：`prepare` 会在原生栅格写三套 PNG（source/whitebox/拼接），峰值 ≈ `N×W×H×0.25×3`，工具会打印 `PEAK ESTIMATE` 并在空间不足时拒绝（`--max-peak-gb` 可设硬上限）；`validate` 通过后跑 `frame_review.py prune --manifest … --reviews …` 删除三套 PNG 并留 `prune-receipt.json`（存储规则见 `references/frame-package.md` §7）。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
 
 状态为 `aligned / within_tolerance / predicted_continue / needs_repair / unknown`。确认超差问题交给对应制作 Agent 修复；同帧可以同时有待修项和未知项。每轮先重看受影响帧段和邻帧，最终 pass 前对该门重新覆盖全部解码帧。5% 是场景测量目标，不是角色动作的统一百分比。被遮挡或低置信度细节有依据地预测可继续并披露；`unknown` 无法判断时不得伪装通过。审核 Agent 不制作、不修复，不替用户声明最终 `visual_pass`。
 
@@ -205,7 +205,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 每个 shot 必须有：统筹确认的切点/场景表、M0 测绘工作包、Q0 全帧场景审核、角色 L3 制作状态、Q1 全帧动作审核、机检与未决项清单。
 
-- **M0**：`keyframe-survey.md`、`full-frame-index.md`、`issues.md`、manifest 和**两个**帧点集覆盖全部解码帧并通过 `prepare_measurement_package.py --verify`；关键帧测量（在原生 PNG 上）、相机/场景/资产关系、光线/阴影与预测假设齐备；`frame_issue_ref.py` 通过。绝对米制不是通过前提。
+- **M0**：`keyframe-survey.md`、`full-frame-index.md`、`issues.md`、manifest 和**两个**帧点集覆盖全部解码帧，并通过 `prepare_measurement_package.py --verify --verify-hashes --verify-deep`（结构、关键帧哈希、索引逐行一致、关键帧理由非 pending）与 `frame_issue_ref.py --strict`；关键帧测量（在原生 PNG 上）、相机/场景/资产关系、光线/阴影与预测假设齐备。**"包校验通过"不等于"测绘就绪"**：工具只证明证据完整，不替人判断测量质量。绝对米制不是通过前提。
 - **存储**：单项目总占用与帧点集体积已打印；超过 3 GB 有书面理由；不存在第三个图像目录、不存在第三套渲染帧、不存在为问题切的图。
 - **Q0**：建好的环境/相机与源视频逐帧对照；颜色/材质/纹理差异不报错。可比较场景尺寸/形状比例/相对间距按 5% 项目目标；有依据的隐藏细节预测可以 `pass_with_predictions`，但须披露。
 - **Q1**：指定 L3 角色动作与源视频逐帧对照；检查剪影/姿态/位置/朝向/时序/接触/遮挡，不套用场景 5% 公式。

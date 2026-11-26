@@ -532,7 +532,7 @@ def _dispatch(request: dict) -> dict | None:
         return {"jsonrpc": "2.0", "id": request_id, "result": {
             "protocolVersion": requested,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "bm-skills", "version": "2.0.0"},
+            "serverInfo": {"name": "bm-skills", "version": "2.0.1"},
             "instructions": "Local whitebox-video tooling for bm-skills. Technical audit only; final visual approval belongs to the user.",
         }}
     if method == "ping":

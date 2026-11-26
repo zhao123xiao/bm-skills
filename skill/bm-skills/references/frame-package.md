@@ -74,18 +74,31 @@ python tools/prepare_measurement_package.py \
 ## 5. 校验
 
 ```bash
-# 结构 + 计数 + 索引覆盖 + 问题清单（不重算哈希，秒级）
+# 结构 + 计数 + 索引行数 + 问题清单（不重算哈希，秒级）
 python tools/prepare_measurement_package.py --verify --out <measurement-dir>
 
-# 加上逐帧哈希与源片哈希（慢，用于交付冻结）
+# 逐帧哈希：JPEG 与关键帧 PNG 都重算（关键帧是测量基准，必须覆盖）
 python tools/prepare_measurement_package.py --verify --out <measurement-dir> \
   --video <source.mp4> --verify-hashes --check-source
+
+# 深度校验：索引逐行对 manifest（帧号/路径/哈希），关键帧理由不得为 pending
+python tools/prepare_measurement_package.py --verify --out <measurement-dir> --verify-deep
 
 # 只校验问题清单
 python tools/frame_issue_ref.py --package <measurement-dir> --strict
 ```
 
-校验会拦下：帧数不符、索引断号、文件名不合规、关键帧缺失、`full-frame-index.md` 行数不等于解码帧数、**两个点集之外任何图像文件**、问题清单里指向不存在的帧或越界 bbox。
+三层含义必须分清：
+
+| 命令 | 回答的问题 | 不能回答 |
+|---|---|---|
+| `--verify` | 包的结构、计数、命名、图像是否只有两个点集 | 图像有没有被换过、索引行是否对得上 |
+| `--verify-hashes` | 每个 JPEG / 每个关键帧 PNG 的字节是否与 manifest 一致 | 人有没有真的测量 |
+| `--verify-deep` | 索引逐行与 manifest 一致；关键帧理由/测量范围已填 | 测量结论对不对 |
+
+**"包校验通过" ≠ "M0 测绘就绪"**。M0 还需要 `--verify-deep` 通过 + `frame_issue_ref --strict` 通过 + 测绘 Agent 本人签的结论（本工具不替人判断测量质量）。
+
+校验会拦下：帧数不符、索引断号、文件名不合规、关键帧缺失、关键帧哈希缺失或不符、索引行与 manifest 不一致、关键帧理由为空、`full-frame-index.md` 行数不等于解码帧数、**两个点集之外任何图像文件**、问题清单指向包外/不存在的帧、越界或非整数 bbox。
 
 ## 6. 问题清单 `issues.md`
 
@@ -95,14 +108,16 @@ python tools/frame_issue_ref.py --package <measurement-dir> --strict
 |---|---|
 | `issue_id` | `I-001` 递增，全局唯一 |
 | `shot` | `S01`… |
-| `frame` | `source_frame_index`，必须与文件名数字一致 |
-| `frame_path` | `frames/all-frames/f000123.jpg` 或 `frames/keyframes/f000123.png` |
-| `bbox_px` | `x,y,w,h`，整数，必须落在帧尺寸内；整帧问题写 `0,0,<W>,<H>` |
+| `frame` | `source_frame_index`，必须是整数、在解码帧范围内，且与文件名数字一致 |
+| `frame_path` | 只允许 `frames/all-frames/f%06d.jpg` 或 `frames/keyframes/f%06d.png`；必须是包内相对 posix 路径，禁止 `..`、绝对路径、反斜杠 |
+| `bbox_px` | **四个非负整数** `x,y,w,h`（逗号分隔，不接受小数/空格分隔）；必须落在帧尺寸内；整帧写 `0,0,<W>,<H>` |
 | `region` | 人话描述区域，如"右侧砖墙凹槽" |
-| `severity` | `blocker / major / minor / note` |
+| `severity` | **必填**，`blocker / major / minor / note` |
 | `observation` | 看到什么、与什么不符（不写"感觉不对"） |
 | `evidence` | 对照依据：白模帧号/mp4 时间码/测量值 |
-| `status` | `open / fixed / accepted / unknown` |
+| `status` | **必填**，`open / fixed / accepted / unknown` |
+
+校验器会拒绝：`../outside.jpg` 这类穿出包外的路径、绝对路径、扩展名与点集不符（keyframes 只能是 .png，all-frames 只能是 .jpg）、空 severity/status、`0.9,0,2,2` 这类小数 bbox、帧号越界、id 不符合 `I-001` 形式。这些都是**硬错误**，`--strict` 与 `prepare --verify` 都会失败。
 
 **为什么不用切片图**：切图会脱离原帧索引，返修后无法判断是否仍指向同一物理位置；一张切片只能表达一个框，而一个问题常常要跨帧比较。bbox + 帧路径可以被任何 Agent 机械还原成同一条视线，也可以在 Blender 里反投影成同一组射线。
 
@@ -117,6 +132,27 @@ python tools/frame_issue_ref.py --package <measurement-dir> --strict
 3. **冻结证据帧上限 2 帧/镜**，放在 `evidence/<shot_id>/`，文件名带 `source_frame_index`，并在 `issues.md` 或审核报告里登记哈希；其余临时帧用完即删。
 4. **原生栅格渲染只在交付需要时存在**；原生帧仅用于 Q0 像素级核对，核完即删，且删前确认交付尺寸序列与成片已生成。
 5. 每阶段结束打印目录体积；单项目超过 3 GB 必须有书面理由。
+
+### 7.1 Q0/Q1 审核临时工作集的峰值
+
+`frame_review.py prepare` 为了逐帧像素核验，会在**原生栅格**写三套 PNG：`source_frames/`、`whitebox_frames/`、`frames/`（上下拼接）。峰值近似：
+
+```text
+peak ≈ N × W × H × 0.25 × 3
+```
+
+本项目（5184×2160、472 帧）估计约 **4.0 GB**，实测 3.5–5 GB——这是拆帧瘦身后仍会短暂出现的最大峰值。
+
+规则：
+
+- `prepare` 会打印 `PEAK ESTIMATE`、检查输出盘剩余空间；不足时**拒绝**，除非显式 `--allow-tight-space`。
+- `--max-peak-gb <GB>` 给硬上限，超了直接失败。
+- 审核完成、`validate` 通过后，运行
+  ```bash
+  python tools/frame_review.py prune --manifest <run>/manifest.json --reviews <run>/reviews.json
+  ```
+  它会**先重新验证**，通过后删除三套 PNG，并写 `prune-receipt.json`（绑定 manifest 的 SHA-256）。之后再次 `validate` 会跳过像素面板校验并打印告警——因为原生证据已被有意删除，comparison 的哈希仍留在 manifest 里。
+- 不要把 `prepare` 产物当交付物或长期证据；审核结论是 `reviews.json`，不是那几套 PNG。
 
 ## 8. 从 v1 迁移
 

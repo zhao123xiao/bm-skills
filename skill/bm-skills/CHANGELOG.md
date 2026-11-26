@@ -1,5 +1,19 @@
 # bm-skills 变更记录
 
+## 2.0.1 — 2026-11-26（审计复现后的回归修复）
+
+2.0.0 发布后独立审计提出 8 条问题，全部复现并修复（安装回执在项目 `_install/receipt-2.0.1.md`，不随包发行）：
+
+- **关键帧哈希（审计 #3）**：manifest 新增 `keyframe_sha256` / `keyframe_bytes`；`--verify-hashes` 现在同时重算关键帧 PNG。旧包缺字段会在哈希校验时明确报"rebuild the package with 2.0.1+"。复现：改动一张关键帧 PNG 后旧版仍 `VERIFY OK`，新版报 `keyframe hash mismatch`。
+- **问题清单边界（审计 #4）**：`frame_path` 必须是包内相对 posix 路径、只允许两个点集、扩展名与点集一致、禁止 `..`/绝对路径/反斜杠；`severity`/`status` 改为必填枚举；`bbox_px` 只接受四个非负整数（小数/空格分隔一律拒绝）。复现：`../outside.jpg`、空 severity/status、`0.9,0,2,2` 旧版全部通过，新版全部失败。
+- **索引深度校验（审计 #8）**：新增 `--verify-deep`，逐行比对 `full-frame-index.md` 的帧号/路径/哈希/关键帧标志与 manifest，并要求 `keyframe-survey.md` 的关键帧理由与测量范围不再是 `pending`。文档明确"包校验通过 ≠ M0 测绘就绪"。
+- **审核工作集峰值（审计 #5）**：`frame_review.py prepare` 增加 `PEAK ESTIMATE`（`N×W×H×0.25×3`）、磁盘余量检查、`--max-peak-gb` / `--allow-tight-space`；新增 `frame_review.py prune`，在 `validate` 通过后删除三套原生 PNG 并写 `prune-receipt.json`（绑定 manifest 哈希）。
+- **审核模板（审计 #6）**：`templates/agent-prompts.md` 第 1 条由"所有图像按镜头分目录保存"改为两个扁平点集。
+- **工具能力标注与测试（审计 #7）**：`light_probe.py` 新增整镜批量模式（`--source-dir/--render-dir/--start/--end/--csv/--report`），并在文档与输出中声明"只比分布，不验证配准"；新增 `tests/test_light_probe.py` 与 `tests/test_scene_constraints.py`。
+- **测试回归（审计 #2）**：修 4 个仍按旧接口调用的测试；新增 `tests/test_frame_package_guards.py`，全量 **219 passed, 2 subtests passed**。
+- **源帧复用兼容**：`frame_review.py --source-package` 现在接受 v2 两点集（`frames/all-frames/f%06d.jpg`），并区分"与锁定基线逐字节一致"与"与新鲜解码一致"两种语义。
+- **主机安装（审计 #1）**：2.0.1 已安装到 Windows Codex skills、WSL skills 与 MCP 环境，并生成安装回执（版本/哈希/路径/回滚副本）。
+
 ## 2.0.0 — 2026-11-26（拆帧两点集、问题索引化、灯光与几何标定）
 
 **动因（实测）**：`D:\3D-test\out\霸主-tar10-20261125`（472 帧、5184×2160）落地后占用 **16.08 GB / 4837 文件**，其中 13.57 GB 是 PNG；同一批 472 帧被存了 9–10 份（`measurement/frames/S01..S05`、`analysis/thumbs`、`review/Q0-R4-frames` 三套、`renders/` 五套）。旧测绘只用 648×270 缩略图，直接导致"砖墙暗槽做成外凸层板""门洞位置错""多出立柱"。

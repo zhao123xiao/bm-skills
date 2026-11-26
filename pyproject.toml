@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bm-skills-tools"
-version = "2.0.0"
+version = "2.0.1"
 description = "MCP tools and media analysis for the bm-skills whitebox video workflow"
 requires-python = ">=3.10"
 dependencies = ["jsonschema>=4.18", "Pillow>=10"]
