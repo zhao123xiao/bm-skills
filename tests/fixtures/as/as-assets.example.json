@@ -1,0 +1,1200 @@
+{
+  "meta": {
+    "scene_id": "corr01",
+    "schema_version": "1.0.1",
+    "unit": "m",
+    "created_utc": "2026-11-18T06:55:00Z",
+    "axes": {
+      "up": "+Z",
+      "forward": "+X",
+      "origin": "ground point under camera optical centre, frame 1, shot S1; +X along walking direction, +Y to walker's left"
+    },
+    "video": {
+      "path": "corridor_3438x1440.mp4",
+      "width": 3438,
+      "height": 1440,
+      "n_frames": 251,
+      "fps": 25.0,
+      "pixel_aspect": 1.0,
+      "shot_count": 4,
+      "fps_source": "ffprobe -show_streams (PLACEHOLDER: confirm on delivery)"
+    },
+    "grid": {
+      "ground_pitch_m": 0.25,
+      "major_pitch_m": 1.0,
+      "screen_pitch_px": 25
+    },
+    "tool_versions": {
+      "sam2": "sam2.1_hiera_large",
+      "cotracker": "cotracker3_offline",
+      "opencv": "4.x"
+    },
+    "notes": "EXAMPLE ONLY. Dimensions are plausible hospital-corridor values, not measurements from the 251-frame clip. Replace every number before use.",
+    "measurement_basis": {
+      "scale_status": "measured",
+      "description": "Illustrative fixture only; replace with video-derived anchors and uncertainties.",
+      "anchor_ids": [
+        "ANCH-DOOR-001"
+      ],
+      "evidence_ids": [
+        "fixture-f0",
+        "fixture-f59"
+      ],
+      "method": "fixture-only projective geometry"
+    }
+  },
+  "shots": [
+    {
+      "id": "S1",
+      "source_index0_start": 0,
+      "source_index0_end": 61,
+      "camera_model": "pinhole_static_intrinsics",
+      "scale_anchor_id": "ANCH-DOOR-001",
+      "vp_uv": [
+        1702.0,
+        704.0
+      ],
+      "horizon_y_px": 704.0,
+      "focal_px": [
+        2430.0,
+        2430.0
+      ],
+      "camera_height_m": 1.55,
+      "roll_deg": 0.2
+    },
+    {
+      "id": "S2",
+      "source_index0_start": 62,
+      "source_index0_end": 118,
+      "camera_model": "pinhole_static_intrinsics",
+      "scale_anchor_id": "ANCH-DOOR-001",
+      "vp_uv": [
+        1719.5,
+        690.0
+      ],
+      "horizon_y_px": 690.0,
+      "focal_px": [
+        2422.0,
+        2422.0
+      ],
+      "camera_height_m": 1.56,
+      "roll_deg": 0.1
+    },
+    {
+      "id": "S3",
+      "source_index0_start": 119,
+      "source_index0_end": 190,
+      "camera_model": "pinhole_static_intrinsics",
+      "scale_anchor_id": "ANCH-HAND-001",
+      "vp_uv": [
+        1688.0,
+        712.0
+      ],
+      "horizon_y_px": 712.0,
+      "focal_px": [
+        2448.0,
+        2448.0
+      ],
+      "camera_height_m": 1.54,
+      "roll_deg": 0.3
+    },
+    {
+      "id": "S4",
+      "source_index0_start": 191,
+      "source_index0_end": 250,
+      "camera_model": "pinhole_static_intrinsics",
+      "scale_anchor_id": "ANCH-CEIL-001",
+      "vp_uv": [
+        1731.0,
+        698.0
+      ],
+      "horizon_y_px": 698.0,
+      "focal_px": [
+        2410.0,
+        2410.0
+      ],
+      "camera_height_m": 1.57,
+      "roll_deg": -0.1
+    }
+  ],
+  "anchors": [
+    {
+      "id": "ANCH-DOOR-001",
+      "type": "door_width",
+      "asset_id": "ARCH-DOORLEAF-001",
+      "value_m": 0.9,
+      "tol_m": 0.01,
+      "frames": [
+        18,
+        44,
+        63
+      ],
+      "note": "clear opening measured between frame reveals, not leaf"
+    },
+    {
+      "id": "ANCH-HAND-001",
+      "type": "handrail_height",
+      "asset_id": "FIX-HANDRAIL-001",
+      "value_m": 0.9,
+      "tol_m": 0.015,
+      "frames": [
+        120,
+        152,
+        190
+      ],
+      "note": "top of rail above finished floor"
+    },
+    {
+      "id": "ANCH-CEIL-001",
+      "type": "ceiling_height",
+      "asset_id": "ARCH-CEILING-001",
+      "value_m": 2.6,
+      "tol_m": 0.02,
+      "frames": [
+        196,
+        224,
+        246
+      ],
+      "note": "assumed; cross-check against door height 2.05 + 0.55 m transom"
+    },
+    {
+      "id": "ANCH-CHAR-001",
+      "type": "character_height",
+      "asset_id": "CHAR-CHARPROXY-001",
+      "value_m": 1.72,
+      "tol_m": 0.03,
+      "frames": [
+        1,
+        6,
+        30
+      ],
+      "note": "subject height; last-resort scale, use only if no architecture anchor is visible"
+    }
+  ],
+  "assets": [
+    {
+      "id": "ARCH-FLOOR-001",
+      "class": "floor",
+      "name": "corridor floor slab, S1-S4",
+      "state": "static",
+      "dims_m": {
+        "w": 24.0,
+        "h": 0.02,
+        "d": 1.9
+      },
+      "volume": {
+        "value_m3": 0.912,
+        "method": "box",
+        "sigma_pct": 4.0
+      },
+      "surface_area": {
+        "value_m2": 45.6,
+        "method": "homography_polygon",
+        "sigma_pct": 5.0
+      },
+      "pose": {
+        "position_m": [
+          12.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "homography_plane",
+      "reference_anchor_id": "ANCH-DOOR-001",
+      "confidence": 0.85,
+      "uncertainty_m": {
+        "w": 0.2,
+        "h": 0.005,
+        "d": 0.05
+      },
+      "evidence_frames": [
+        {
+          "frame1": 1,
+          "source_index0": 0,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            0,
+            980,
+            3438,
+            460
+          ]
+        },
+        {
+          "frame1": 60,
+          "source_index0": 59,
+          "shot": "S1",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            0,
+            760,
+            3438,
+            680
+          ]
+        },
+        {
+          "frame1": 100,
+          "source_index0": 99,
+          "shot": "S2",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            0,
+            900,
+            3438,
+            540
+          ]
+        },
+        {
+          "frame1": 249,
+          "source_index0": 248,
+          "shot": "S4",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            0,
+            1010,
+            3438,
+            430
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "vinyl_floor",
+      "color_srgb_hex": "#B9BFC2",
+      "lod": "L1_box_recess",
+      "tri_budget": 400,
+      "parent_id": null,
+      "flags": [],
+      "notes": "floor area from ground-plane homography; w = corridor length covered by the four shots, d = clear width"
+    },
+    {
+      "id": "ARCH-WALL-001",
+      "class": "wall",
+      "name": "left wall, corridor side",
+      "state": "static",
+      "dims_m": {
+        "w": 24.0,
+        "h": 2.6,
+        "d": 0.12
+      },
+      "volume": {
+        "value_m3": 7.488,
+        "method": "box",
+        "sigma_pct": 5.0
+      },
+      "surface_area": {
+        "value_m2": 62.4,
+        "method": "homography_polygon",
+        "sigma_pct": 5.0
+      },
+      "pose": {
+        "position_m": [
+          12.0,
+          1.01,
+          0.0
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "homography_plane",
+      "reference_anchor_id": "ANCH-CEIL-001",
+      "confidence": 0.8,
+      "uncertainty_m": {
+        "w": 0.15,
+        "h": 0.03,
+        "d": 0.02
+      },
+      "evidence_frames": [
+        {
+          "frame1": 1,
+          "source_index0": 0,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            0,
+            300,
+            1500,
+            900
+          ]
+        },
+        {
+          "frame1": 88,
+          "source_index0": 87,
+          "shot": "S2",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            0,
+            240,
+            1900,
+            1080
+          ]
+        },
+        {
+          "frame1": 150,
+          "source_index0": 149,
+          "shot": "S3",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            0,
+            300,
+            1700,
+            980
+          ]
+        },
+        {
+          "frame1": 250,
+          "source_index0": 249,
+          "shot": "S4",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            0,
+            380,
+            1200,
+            860
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "plaster",
+      "color_srgb_hex": "#D8D4CB",
+      "lod": "L0_box",
+      "tri_budget": 24,
+      "parent_id": "ARCH-FLOOR-001",
+      "flags": [],
+      "notes": "surface_area excludes the door opening (subtracted as polygon)"
+    },
+    {
+      "id": "ARCH-WALL-002",
+      "class": "wall",
+      "name": "right wall, corridor side",
+      "state": "static",
+      "dims_m": {
+        "w": 24.0,
+        "h": 2.6,
+        "d": 0.12
+      },
+      "volume": {
+        "value_m3": 7.488,
+        "method": "box",
+        "sigma_pct": 5.0
+      },
+      "surface_area": {
+        "value_m2": 62.4,
+        "method": "homography_polygon",
+        "sigma_pct": 5.0
+      },
+      "pose": {
+        "position_m": [
+          12.0,
+          -1.01,
+          0.0
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "homography_plane",
+      "reference_anchor_id": "ANCH-CEIL-001",
+      "confidence": 0.78,
+      "uncertainty_m": {
+        "w": 0.2,
+        "h": 0.03,
+        "d": 0.02
+      },
+      "evidence_frames": [
+        {
+          "frame1": 2,
+          "source_index0": 1,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            1600,
+            310,
+            1838,
+            900
+          ]
+        },
+        {
+          "frame1": 90,
+          "source_index0": 89,
+          "shot": "S2",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            1200,
+            280,
+            2200,
+            1020
+          ]
+        },
+        {
+          "frame1": 140,
+          "source_index0": 139,
+          "shot": "S3",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            900,
+            260,
+            2500,
+            1050
+          ]
+        },
+        {
+          "frame1": 247,
+          "source_index0": 246,
+          "shot": "S4",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            1300,
+            360,
+            2100,
+            820
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "plaster",
+      "color_srgb_hex": "#D5D1C8",
+      "lod": "L0_box",
+      "tri_budget": 24,
+      "parent_id": "ARCH-FLOOR-001",
+      "flags": [],
+      "notes": ""
+    },
+    {
+      "id": "ARCH-CEILING-001",
+      "class": "ceiling",
+      "name": "corridor ceiling",
+      "state": "static",
+      "dims_m": {
+        "w": 24.0,
+        "h": 0.02,
+        "d": 1.9
+      },
+      "volume": {
+        "value_m3": 0.912,
+        "method": "box",
+        "sigma_pct": 6.0
+      },
+      "surface_area": {
+        "value_m2": 45.6,
+        "method": "homography_polygon",
+        "sigma_pct": 6.0
+      },
+      "pose": {
+        "position_m": [
+          12.0,
+          0.0,
+          2.6
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "homography_plane",
+      "reference_anchor_id": "ANCH-CEIL-001",
+      "confidence": 0.7,
+      "uncertainty_m": {
+        "w": 0.25,
+        "h": 0.005,
+        "d": 0.05
+      },
+      "evidence_frames": [
+        {
+          "frame1": 3,
+          "source_index0": 2,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            0,
+            0,
+            3438,
+            420
+          ]
+        },
+        {
+          "frame1": 100,
+          "source_index0": 99,
+          "shot": "S2",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            0,
+            0,
+            3438,
+            400
+          ]
+        },
+        {
+          "frame1": 205,
+          "source_index0": 204,
+          "shot": "S4",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            0,
+            0,
+            3438,
+            380
+          ]
+        },
+        {
+          "frame1": 246,
+          "source_index0": 245,
+          "shot": "S4",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            0,
+            0,
+            3438,
+            360
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "acoustic_tile",
+      "color_srgb_hex": "#E4E2DE",
+      "lod": "L0_box",
+      "tri_budget": 16,
+      "parent_id": null,
+      "flags": [],
+      "notes": "ceiling height is the weakest global scale assumption; anchored to door height"
+    },
+    {
+      "id": "ARCH-DOORLEAF-001",
+      "class": "door_leaf",
+      "name": "glass door leaf, right-hand side, mid corridor",
+      "state": "door_leaf",
+      "dims_m": {
+        "w": 0.9,
+        "h": 2.05,
+        "d": 0.02
+      },
+      "volume": {
+        "value_m3": 0.0369,
+        "method": "box",
+        "sigma_pct": 5.0
+      },
+      "surface_area": {
+        "value_m2": 3.808,
+        "method": "box_sum",
+        "sigma_pct": 5.0
+      },
+      "pose": {
+        "position_m": [
+          5.4,
+          -0.95,
+          0.02
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "vp_box_2pt",
+      "reference_anchor_id": "ANCH-DOOR-001",
+      "confidence": 0.82,
+      "uncertainty_m": {
+        "w": 0.015,
+        "h": 0.02,
+        "d": 0.005
+      },
+      "evidence_frames": [
+        {
+          "frame1": 18,
+          "source_index0": 17,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            2010,
+            250,
+            310,
+            760
+          ]
+        },
+        {
+          "frame1": 30,
+          "source_index0": 29,
+          "shot": "S1",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            2200,
+            232,
+            288,
+            700
+          ]
+        },
+        {
+          "frame1": 44,
+          "source_index0": 43,
+          "shot": "S1",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            2380,
+            210,
+            260,
+            640
+          ]
+        },
+        {
+          "frame1": 63,
+          "source_index0": 62,
+          "shot": "S2",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            2860,
+            190,
+            200,
+            560
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "glass",
+      "color_srgb_hex": "#9AA6A8",
+      "lod": "L1_box_recess",
+      "tri_budget": 120,
+      "parent_id": "ARCH-WALL-002",
+      "flags": [
+        "transparent",
+        "thin_glass"
+      ],
+      "notes": "swing angle unresolved after S2; kept closed at yaw 0"
+    },
+    {
+      "id": "FIX-HANDRAIL-001",
+      "class": "handrail",
+      "name": "left wall handrail",
+      "state": "static",
+      "dims_m": {
+        "w": 12.0,
+        "h": 0.04,
+        "d": 0.05
+      },
+      "volume": {
+        "value_m3": 0.024,
+        "method": "box",
+        "sigma_pct": 8.0
+      },
+      "surface_area": {
+        "value_m2": 2.164,
+        "method": "box_sum",
+        "sigma_pct": 8.0
+      },
+      "pose": {
+        "position_m": [
+          9.0,
+          0.88,
+          0.86
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "vp_box_2pt",
+      "reference_anchor_id": "ANCH-HAND-001",
+      "confidence": 0.8,
+      "uncertainty_m": {
+        "w": 0.3,
+        "h": 0.005,
+        "d": 0.004
+      },
+      "evidence_frames": [
+        {
+          "frame1": 120,
+          "source_index0": 119,
+          "shot": "S3",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            120,
+            690,
+            1500,
+            60
+          ]
+        },
+        {
+          "frame1": 152,
+          "source_index0": 151,
+          "shot": "S3",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            40,
+            668,
+            2100,
+            64
+          ]
+        },
+        {
+          "frame1": 190,
+          "source_index0": 189,
+          "shot": "S3",
+          "role": "scale_ref",
+          "bbox_xywh_px": [
+            60,
+            700,
+            1600,
+            58
+          ]
+        },
+        {
+          "frame1": 224,
+          "source_index0": 223,
+          "shot": "S4",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            300,
+            720,
+            1200,
+            54
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "metal_brushed",
+      "color_srgb_hex": "#8E9294",
+      "lod": "L1_box_recess",
+      "tri_budget": 64,
+      "parent_id": "ARCH-WALL-001",
+      "flags": [
+        "specular"
+      ],
+      "notes": "bracket spacing 1.2 m not modeled (logged as OMIT-BRACKET-001)"
+    },
+    {
+      "id": "PROP-GURNEY-001",
+      "class": "gurney",
+      "name": "stretcher, left of centre, S1",
+      "state": "static_movable",
+      "dims_m": {
+        "w": 1.95,
+        "h": 0.8,
+        "d": 0.65
+      },
+      "volume": {
+        "value_m3": 1.014,
+        "method": "box",
+        "sigma_pct": 12.0
+      },
+      "surface_area": {
+        "value_m2": 6.695,
+        "method": "box_sum",
+        "sigma_pct": 12.0
+      },
+      "pose": {
+        "position_m": [
+          3.2,
+          0.55,
+          0.02
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "vp_box_2pt",
+      "reference_anchor_id": "ANCH-DOOR-001",
+      "confidence": 0.72,
+      "uncertainty_m": {
+        "w": 0.05,
+        "h": 0.04,
+        "d": 0.04
+      },
+      "evidence_frames": [
+        {
+          "frame1": 1,
+          "source_index0": 0,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            700,
+            700,
+            900,
+            500
+          ]
+        },
+        {
+          "frame1": 6,
+          "source_index0": 5,
+          "shot": "S1",
+          "role": "contact",
+          "bbox_xywh_px": [
+            706,
+            696,
+            898,
+            506
+          ]
+        },
+        {
+          "frame1": 30,
+          "source_index0": 29,
+          "shot": "S1",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            1050,
+            660,
+            1150,
+            560
+          ]
+        },
+        {
+          "frame1": 51,
+          "source_index0": 50,
+          "shot": "S1",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            1300,
+            640,
+            1000,
+            540
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "metal_painted",
+      "color_srgb_hex": "#C9CDD1",
+      "lod": "L1_box_recess",
+      "tri_budget": 300,
+      "parent_id": null,
+      "flags": [],
+      "notes": "mattress and wheels folded into the box; lid not modeled"
+    },
+    {
+      "id": "PROP-BIN-001",
+      "class": "bin",
+      "name": "wall bin under handrail",
+      "state": "static_movable",
+      "dims_m": {
+        "w": 0.4,
+        "h": 0.6,
+        "d": 0.35
+      },
+      "volume": {
+        "value_m3": 0.084,
+        "method": "box",
+        "sigma_pct": 15.0
+      },
+      "surface_area": {
+        "value_m2": 1.18,
+        "method": "box_sum",
+        "sigma_pct": 15.0
+      },
+      "pose": {
+        "position_m": [
+          7.2,
+          0.8,
+          0.02
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "vp_box_2pt",
+      "reference_anchor_id": "ANCH-HAND-001",
+      "confidence": 0.6,
+      "uncertainty_m": {
+        "w": 0.02,
+        "h": 0.03,
+        "d": 0.02
+      },
+      "evidence_frames": [
+        {
+          "frame1": 128,
+          "source_index0": 127,
+          "shot": "S3",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            1700,
+            880,
+            220,
+            300
+          ]
+        },
+        {
+          "frame1": 140,
+          "source_index0": 139,
+          "shot": "S3",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            1550,
+            900,
+            260,
+            340
+          ]
+        },
+        {
+          "frame1": 152,
+          "source_index0": 151,
+          "shot": "S3",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            1420,
+            910,
+            270,
+            350
+          ]
+        }
+      ],
+      "must_appear": false,
+      "must_not_appear": false,
+      "material": "plastic_white",
+      "color_srgb_hex": "#EEEEEA",
+      "lod": "L0_box",
+      "tri_budget": 12,
+      "parent_id": null,
+      "flags": [],
+      "notes": "single-shot evidence only; volume tolerance relaxed to 15 percent"
+    },
+    {
+      "id": "CHAR-CHARPROXY-001",
+      "class": "char_proxy",
+      "name": "interview subject proxy capsule",
+      "state": "character",
+      "dims_m": {
+        "w": 0.5,
+        "h": 1.72,
+        "d": 0.32
+      },
+      "volume": {
+        "value_m3": 0.2752,
+        "method": "box",
+        "sigma_pct": 10.0
+      },
+      "surface_area": {
+        "value_m2": 3.141,
+        "method": "proxy_estimate",
+        "sigma_pct": 12.0
+      },
+      "pose": {
+        "position_m": [
+          2.0,
+          -0.3,
+          0.02
+        ],
+        "yaw_deg": 180.0
+      },
+      "method": "prior_categorical",
+      "reference_anchor_id": "ANCH-CHAR-001",
+      "confidence": 0.55,
+      "uncertainty_m": {
+        "w": 0.06,
+        "h": 0.03,
+        "d": 0.05
+      },
+      "evidence_frames": [
+        {
+          "frame1": 1,
+          "source_index0": 0,
+          "shot": "S1",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            1466,
+            424,
+            304,
+            896
+          ]
+        },
+        {
+          "frame1": 6,
+          "source_index0": 5,
+          "shot": "S1",
+          "role": "contact",
+          "bbox_xywh_px": [
+            1480,
+            420,
+            300,
+            900
+          ]
+        },
+        {
+          "frame1": 30,
+          "source_index0": 29,
+          "shot": "S1",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            1620,
+            400,
+            280,
+            920
+          ]
+        },
+        {
+          "frame1": 55,
+          "source_index0": 54,
+          "shot": "S1",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            1740,
+            396,
+            272,
+            924
+          ]
+        }
+      ],
+      "must_appear": true,
+      "must_not_appear": false,
+      "material": "fabric",
+      "color_srgb_hex": "#3E4A55",
+      "lod": "L0_box",
+      "tri_budget": 900,
+      "parent_id": null,
+      "flags": [
+        "unknown_scale"
+      ],
+      "notes": "proxy only; contact states live in the frames records, not here"
+    },
+    {
+      "id": "ARCH-GLASSPART-001",
+      "class": "glass_partition",
+      "name": "mirror-like glazed door panel, S2",
+      "state": "static",
+      "dims_m": {
+        "w": 2.4,
+        "h": 1.4,
+        "d": 0.006
+      },
+      "pose": {
+        "position_m": [
+          15.5,
+          0.95,
+          1.1
+        ],
+        "yaw_deg": 0.0
+      },
+      "method": "manual_measure",
+      "reference_anchor_id": null,
+      "confidence": 0.35,
+      "uncertainty_m": {
+        "w": 0.3,
+        "h": 0.2,
+        "d": 0.003
+      },
+      "evidence_frames": [
+        {
+          "frame1": 92,
+          "source_index0": 91,
+          "shot": "S2",
+          "role": "first_seen",
+          "bbox_xywh_px": [
+            2560,
+            392,
+            720,
+            400
+          ]
+        },
+        {
+          "frame1": 96,
+          "source_index0": 95,
+          "shot": "S2",
+          "role": "best_view",
+          "bbox_xywh_px": [
+            2600,
+            380,
+            700,
+            420
+          ]
+        },
+        {
+          "frame1": 100,
+          "source_index0": 99,
+          "shot": "S2",
+          "role": "last_seen",
+          "bbox_xywh_px": [
+            2640,
+            372,
+            680,
+            428
+          ]
+        }
+      ],
+      "must_appear": false,
+      "must_not_appear": true,
+      "material": "glass",
+      "color_srgb_hex": "#6E7B80",
+      "lod": "OMIT_PROXY",
+      "tri_budget": 0,
+      "parent_id": "ARCH-WALL-002",
+      "flags": [
+        "mirror",
+        "unknown_scale",
+        "glare"
+      ],
+      "notes": "must not be modeled as a wall: it is a reflection surface and its metric placement is unresolved"
+    }
+  ],
+  "omitted": [
+    {
+      "id": "OMIT-SIGN-001",
+      "class_name": "wayfinding sign above door (S2 only)",
+      "reason": "offscreen_never_clear",
+      "frame_range": [
+        88,
+        104
+      ],
+      "bbox_xywh_px": [
+        2500,
+        150,
+        420,
+        120
+      ],
+      "estimated_size_m": 0.6,
+      "note": "never fully in frame; would be a 0.6 x 0.3 m plate"
+    },
+    {
+      "id": "OMIT-SPECK-001",
+      "class_name": "floor scuff marks and drain grate texture",
+      "reason": "texture_only",
+      "frame_range": [
+        1,
+        250
+      ],
+      "bbox_xywh_px": [
+        800,
+        1150,
+        1200,
+        240
+      ],
+      "estimated_size_m": null,
+      "note": "no silhouette at 3438 px; keep in the texture pass if needed"
+    },
+    {
+      "id": "OMIT-PED-001",
+      "class_name": "nurse crossing frame behind subject (S2)",
+      "reason": "transient",
+      "frame_range": [
+        101,
+        118
+      ],
+      "bbox_xywh_px": [
+        160,
+        300,
+        220,
+        980
+      ],
+      "estimated_size_m": 1.65,
+      "note": "transient occluder; excluded from geometry but logged because it occludes the left wall"
+    },
+    {
+      "id": "OMIT-REFL-001",
+      "class_name": "specular reflection of corridor in glazed panel",
+      "reason": "reflection",
+      "frame_range": [
+        92,
+        108
+      ],
+      "bbox_xywh_px": [
+        2600,
+        380,
+        700,
+        420
+      ],
+      "estimated_size_m": null,
+      "note": "would fabricate a false opening if modeled"
+    },
+    {
+      "id": "OMIT-BRACKET-001",
+      "class_name": "handrail wall brackets, 10 off",
+      "reason": "too_small",
+      "frame_range": [
+        119,
+        190
+      ],
+      "bbox_xywh_px": [
+        100,
+        700,
+        60,
+        40
+      ],
+      "estimated_size_m": 0.06,
+      "note": "below the 0.10 m include threshold"
+    }
+  ]
+}

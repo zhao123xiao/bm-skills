@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "whitebox handoff",
+  "description": "白模视频交接结构唯一真源。sample -> 素材/镜头/事件/角色/相机/光照/状态 全部由此驱动。",
+  "type": "object",
+  "required": ["schema_version", "sample", "shots", "characters", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "whitebox_source": {
+      "type": "object",
+      "required": ["mode", "model", "version", "date", "prompt_or_input"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {"enum": ["human", "ai"]},
+        "model": {"type": "string"},
+        "version": {"type": "string"},
+        "date": {"type": "string", "format": "date"},
+        "prompt_or_input": {"type": "string"}
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": ["id", "source_path", "fps", "frame_count", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"},
+        "source_path": {"type": "string"},
+        "source_sha256": {"type": "string"},
+        "duration_s": {"type": "number"},
+        "fps": {"type": "integer", "minimum": 1},
+        "frame_count": {"type": "integer", "minimum": 1},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "rotation": {"type": "integer"},
+        "audio": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "present": {"type": "boolean"},
+            "codec": {"type": "string"},
+            "sample_rate": {"type": "integer"},
+            "channels": {"type": "integer"},
+            "bit_depth_plan": {"enum": [16, 32]},
+            "notes": {"type": "string"}
+          }
+        },
+        "timebase_notes": {"type": "string"}
+      }
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["shot_id", "start_frame", "end_frame"],
+        "additionalProperties": false,
+        "properties": {
+          "shot_id": {"type": "string"},
+          "start_frame": {"type": "integer", "minimum": 0},
+          "end_frame": {"type": "integer", "minimum": 0},
+          "cut_kind": {"enum": ["hard", "soft", "none"]},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["identity", "index", "color_hex"],
+        "additionalProperties": false,
+        "properties": {
+          "identity": {"type": "string"},
+          "index": {"type": "integer", "minimum": 1},
+          "color_hex": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+          "color_linear": {"type": "array", "items": {"type": "number"}},
+          "object": {"type": "string"},
+          "rig": {"type": "string"},
+          "shots": {"type": "array", "items": {"type": "string"}},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frame", "kind"],
+        "additionalProperties": false,
+        "properties": {
+          "frame": {"type": "integer", "minimum": 0},
+          "kind": {
+            "enum": [
+              "cut", "motion_start", "motion_stop", "accel", "decel", "reverse",
+              "contact", "hit", "enter_frame", "exit_frame",
+              "occlusion_start", "occlusion_end", "composition_peak", "landing"
+            ]
+          },
+          "shot_id": {"type": "string"},
+          "subject": {"type": "string"},
+          "evidence": {"type": "string"}
+        }
+      }
+    },
+    "camera": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["shot_id"],
+        "additionalProperties": false,
+        "properties": {
+          "shot_id": {"type": "string"},
+          "object": {"type": "string"},
+          "lens_mm": {"type": "number"},
+          "sensor_mm": {"type": "number"},
+          "units": {"enum": ["metric", "blender"]},
+          "static": {"type": "boolean"},
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["frame"],
+              "additionalProperties": false,
+              "properties": {
+                "frame": {"type": "integer"},
+                "location": {"type": "array", "items": {"type": "number"}},
+                "rotation_euler": {"type": "array", "items": {"type": "number"}},
+                "interp": {"enum": ["BEZIER", "LINEAR", "CONSTANT"]}
+              }
+            }
+          },
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "lighting": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string"},
+          "kind": {"enum": ["area", "sun", "point", "spot", "world"]},
+          "energy": {"type": "number"},
+          "color_srgb": {"type": "string"},
+          "space": {"enum": ["world", "camera"]},
+          "direction": {"type": "array", "items": {"type": "number"}},
+          "size": {"type": "number"},
+          "soft": {"type": "boolean"},
+          "shadow": {"type": "boolean"},
+          "exposure_note": {"type": "string"}
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "role": {"enum": ["l3_reference", "source_video", "label", "texture", "audio", "other"]},
+          "path": {"type": "string"},
+          "sha256": {"type": "string"},
+          "size": {"type": "integer"},
+          "readonly": {"type": "boolean"}
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine": {"type": "string"},
+        "preview_percent": {"type": "integer"},
+        "preview_samples": {"type": "integer"},
+        "final_percent": {"type": "integer"},
+        "final_pixels": {"type": "array", "items": {"type": "integer"}},
+        "fps": {"type": "integer"},
+        "frame_sequence_dir": {"type": "string"}
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "下游生成模型只是可选消费者；未配置凭据时 status 必须如实为 not_configured。",
+      "properties": {
+        "provider": {"enum": ["h3", "seedance", "none"]},
+        "task_mode": {"type": "string"},
+        "status": {"enum": ["not_configured", "compiled_only", "failed", "unverified"]}
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": ["stage"],
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "enum": ["init", "cut", "scene", "camera", "camera_check", "trajectory",
+                   "action", "render", "compare", "package", "done"]
+        },
+        "visual_qa": {"enum": ["unverified", "pass", "fail"]},
+        "reopen_qa": {"enum": ["unverified", "pass", "fail"]},
+        "final_human_review": {"enum": ["pending", "pass", "fail"]},
+        "blocked_reason": {"type": "string"}
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bm-skills-tools"
+version = "2.0.0"
+description = "MCP tools and media analysis for the bm-skills whitebox video workflow"
+requires-python = ">=3.10"
+dependencies = ["jsonschema>=4.18", "Pillow>=10"]
+
+[project.scripts]
+bm-skills-mcp = "whitebox_mcp.server:main"
+whitebox-mcp = "whitebox_mcp.server:main"
+
+[tool.setuptools]
+package-dir = {"whitebox_mcp" = "mcp/whitebox_mcp", "whitebox" = "whitebox", "whitebox.core" = "whitebox/core"}
+
+packages = ["whitebox_mcp", "whitebox", "whitebox.core"]

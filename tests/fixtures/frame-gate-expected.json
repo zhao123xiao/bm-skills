@@ -1,0 +1,32 @@
+{
+  "source": "mobius-L3-motion-DIAGNOSTIC-NOT-FOR-TRAINING.blend",
+  "blender_version": "5.2.4 LTS",
+  "frame_range": [1, 251],
+  "scope": "automated Q3 wall/floor/contact-proxy and Q5 cut-jump only",
+  "gates": {
+    "wall": {"status": "fail", "frames": 134, "max_m": 0.16, "tolerance_m": 0.02,
+             "full_thickness_frames": 7},
+    "floor": {"status": "fail", "frames": 164, "max_m": 0.0166, "tolerance_m": 0.005},
+    "contact": {
+      "status": "fail",
+      "tolerance_m": 0.02,
+      "items": [
+        {"bone": "foot_ik.L", "endpoint": "head", "max_deviation_m": 0.4459, "net_displacement_m": 0.3931, "fail": true},
+        {"bone": "foot_ik.L", "endpoint": "tail", "max_deviation_m": 0.4362, "net_displacement_m": 0.3768, "fail": true},
+        {"bone": "foot_ik.R", "endpoint": "head", "max_deviation_m": 0.3974, "net_displacement_m": 0.3159, "fail": true},
+        {"bone": "foot_ik.R", "endpoint": "tail", "max_deviation_m": 0.3878, "net_displacement_m": 0.2995, "fail": true}
+      ]
+    },
+    "cut_jumps": {
+      "status": "pass",
+      "items": [
+        {"between": [31, 32], "to_index0": 32, "distance_m": 7.526, "declared_cut": true},
+        {"between": [97, 98], "to_index0": 98, "distance_m": 18.785, "declared_cut": true},
+        {"between": [137, 138], "to_index0": 138, "distance_m": 9.086, "declared_cut": true}
+      ],
+      "declared_cut_index0": [32, 98, 138],
+      "declared_without_jump": []
+    }
+  },
+  "exit_code": 1
+}

@@ -1,0 +1,14 @@
+{
+  "rig": "rig",
+  "source": {
+    "mode": "ai",
+    "model": "Codex GPT-6.1sol vision",
+    "version": "user-provided runtime",
+    "date": "2026-11-17",
+    "prompt_or_input": "synthetic Blender integration fixture"
+  },
+  "keys": [
+    {"frame": 0, "bones": {"root": {"location": [0, 0, 0]}}},
+    {"frame": 23, "bones": {"root": {"location": [0.25, 0, 0]}}}
+  ]
+}

@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/bm/1.1/l3-motion-observations.schema.json",
+  "title": "L3MotionObservations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "source_video",
+    "backend",
+    "frames"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "bm-l3-motion-observations/1.0"
+    },
+    "source_video": {
+      "$ref": "#/$defs/source"
+    },
+    "backend": {
+      "$ref": "#/$defs/backend"
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
+    },
+    "applied_review": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "reviewer",
+        "evidence",
+        "scale_status"
+      ],
+      "properties": {
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scale_status": {
+          "enum": [
+            "calibrated_anchor",
+            "project_approved",
+            "unknown"
+          ]
+        },
+        "known_height_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "scale_evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "width",
+        "height",
+        "decoded_frames",
+        "fps",
+        "time_base",
+        "sample_aspect_ratio"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "decoded_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "time_base": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sample_aspect_ratio": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "device",
+        "detector",
+        "pose2d"
+      ],
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pose2d": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pose3d": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_sha256": {
+          "type": "object",
+          "required": [
+            "detector",
+            "pose2d"
+          ],
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "depth": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pose3d_joint_order": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "pose2d_score_semantics": {
+          "const": "raw_heatmap_peak_not_probability"
+        },
+        "detector_score_semantics": {
+          "const": "model_score_normalized_if_percent_not_calibrated"
+        }
+      }
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "score"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number",
+          "description": "Raw ViTPose heatmap activation; not a calibrated probability."
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_index0",
+        "person_id",
+        "bbox_xyxy",
+        "keypoints2d_133",
+        "visibility",
+        "confidence",
+        "evidence_frame",
+        "evidence_sha256",
+        "status",
+        "source_pts",
+        "source_frame_sha256",
+        "person_count",
+        "identity_status"
+      ],
+      "properties": {
+        "source_index0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "person_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bbox_xyxy": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          }
+        },
+        "keypoints2d_133": {
+          "type": "array",
+          "minItems": 133,
+          "maxItems": 133,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "skeleton3d_coarse": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        "root_candidate": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number"
+          }
+        },
+        "contacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "left_foot": {
+              "enum": [
+                "verified",
+                "candidate",
+                "not_visible",
+                "not_applicable",
+                "unknown"
+              ]
+            },
+            "right_foot": {
+              "enum": [
+                "verified",
+                "candidate",
+                "not_visible",
+                "not_applicable",
+                "unknown"
+              ]
+            },
+            "left_palm": {
+              "enum": [
+                "verified",
+                "candidate",
+                "not_visible",
+                "not_applicable",
+                "unknown"
+              ]
+            },
+            "right_palm": {
+              "enum": [
+                "verified",
+                "candidate",
+                "not_visible",
+                "not_applicable",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "visibility": {
+          "enum": [
+            "visible",
+            "partial",
+            "occluded",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence_frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "observed_2d",
+            "observed_3d",
+            "unknown",
+            "blocked"
+          ]
+        },
+        "skeleton3d_space": {
+          "enum": [
+            "camera_relative",
+            "world_estimated",
+            "unknown"
+          ]
+        },
+        "scale_basis": {
+          "enum": [
+            "assumed_height_prior",
+            "calibrated_anchor",
+            "unknown"
+          ]
+        },
+        "estimated_height_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "source_pts": {
+          "type": "integer"
+        },
+        "source_frame_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "person_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identity_status": {
+          "enum": [
+            "single_person_unverified",
+            "ambiguous_multi_person",
+            "no_detection",
+            "manually_verified"
+          ]
+        },
+        "identity_review": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "source_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "presence",
+            "pose_observability",
+            "evidence"
+          ],
+          "properties": {
+            "presence": {
+              "enum": [
+                "visually_observed",
+                "user_confirmed_present_pose_unobservable",
+                "continuity_inferred_present",
+                "unresolved"
+              ]
+            },
+            "pose_observability": {
+              "enum": [
+                "observable",
+                "partial",
+                "not_observable",
+                "unresolved"
+              ]
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

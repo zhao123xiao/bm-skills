@@ -1,0 +1,23 @@
+{
+  "profile_id": "example-video-measurement-profile",
+  "description": "Template only; replace source hash, values, sources and evidence from the actual input video before validation.",
+  "source_video_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "approved_by": "REPLACE_WITH_PROJECT_APPROVER",
+  "counts": {},
+  "measurement_gates": {
+    "absolute_scale_status": {
+      "value": "unknown",
+      "operator": "eq",
+      "threshold": "measured",
+      "unit": "scale_status",
+      "basis": "research_warning",
+      "method": "Replace with this video's documented anchor/scale assessment",
+      "evidence": [
+        "REPLACE_WITH_SOURCE_FRAME_EVIDENCE"
+      ],
+      "source": "REPLACE_WITH_SOURCE_LOCATOR_OR_PROJECT_DECISION",
+      "decision": "warn"
+    }
+  },
+  "approval_evidence": "REPLACE_WITH_APPROVAL_RECORD"
+}

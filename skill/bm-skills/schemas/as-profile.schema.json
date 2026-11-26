@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/as/v1/as-profile.schema.json",
+  "title": "AssetSurveyProjectProfile",
+  "description": "Project-specific measured gates; every gate must be traceable to this source video and evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile_id",
+    "description",
+    "source_video_sha256",
+    "approved_by",
+    "counts",
+    "measurement_gates",
+    "approval_evidence"
+  ],
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "source_video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "approved_by": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assets_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assets_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "omitted_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "omitted_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "must_appear_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contact_episodes_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contact_episodes_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame_records_max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "measurement_gates": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "operator",
+          "threshold",
+          "unit",
+          "basis",
+          "method",
+          "evidence",
+          "source",
+          "decision"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "array"
+            ]
+          },
+          "operator": {
+            "enum": [
+              "eq",
+              "lte",
+              "gte",
+              "abs_lte",
+              "between"
+            ]
+          },
+          "threshold": {
+            "type": [
+              "number",
+              "string",
+              "array"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "enum": [
+              "source_hard_requirement",
+              "measured_from_video",
+              "project_approved",
+              "research_warning"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "For source_hard_requirement, must be registry:<rule_id> where the rule is verified in rule-source-registry.json; for project_approved include approval record reference."
+          },
+          "decision": {
+            "enum": [
+              "block",
+              "warn"
+            ]
+          }
+        }
+      }
+    },
+    "approval_evidence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Auditable approval ticket/file/hash for project-specific blocking gates."
+    }
+  }
+}

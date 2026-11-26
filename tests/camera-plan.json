@@ -1,0 +1,9 @@
+{
+  "shots": [
+    {"shot_id": "shot_001", "start_frame": 0}
+  ],
+  "keys": [
+    {"frame": 0, "location": [0, -7, 2], "look_at": [0, 0, 1], "lens_mm": 42},
+    {"frame": 23, "location": [0.25, -6.5, 2], "look_at": [0, 0, 1], "lens_mm": 42}
+  ]
+}

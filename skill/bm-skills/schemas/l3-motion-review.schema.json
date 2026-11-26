@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/bm/1.1/l3-motion-review.schema.json",
+  "title": "L3MotionHumanReview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "source_video_sha256",
+    "reviewer",
+    "evidence",
+    "scale",
+    "frames"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "bm-l3-motion-review/1.0"
+    },
+    "source_video_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "method",
+        "evidence"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "calibrated_anchor",
+            "project_approved",
+            "unknown"
+          ]
+        },
+        "known_height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_index0",
+          "identity_status",
+          "identity_review",
+          "contacts"
+        ],
+        "properties": {
+          "source_index0": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "identity_status": {
+            "enum": [
+              "manually_verified",
+              "single_person_unverified",
+              "ambiguous_multi_person",
+              "no_detection"
+            ]
+          },
+          "identity_review": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contacts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "left_foot",
+              "right_foot",
+              "left_palm",
+              "right_palm"
+            ],
+            "properties": {
+              "left_foot": {
+                "enum": [
+                  "verified",
+                  "not_applicable",
+                  "unknown"
+                ]
+              },
+              "right_foot": {
+                "enum": [
+                  "verified",
+                  "not_applicable",
+                  "unknown"
+                ]
+              },
+              "left_palm": {
+                "enum": [
+                  "verified",
+                  "not_applicable",
+                  "unknown"
+                ]
+              },
+              "right_palm": {
+                "enum": [
+                  "verified",
+                  "not_applicable",
+                  "unknown"
+                ]
+              }
+            }
+          },
+          "source_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "presence",
+              "pose_observability",
+              "evidence"
+            ],
+            "properties": {
+              "presence": {
+                "enum": [
+                  "visually_observed",
+                  "user_confirmed_present_pose_unobservable",
+                  "continuity_inferred_present",
+                  "unresolved"
+                ]
+              },
+              "pose_observability": {
+                "enum": [
+                  "observable",
+                  "partial",
+                  "not_observable",
+                  "unresolved"
+                ]
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/bm/1.0/production-frames.schema.json",
+  "title": "PerFrameProductionEvidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "source_video", "frame_count", "modules"],
+  "properties": {
+    "protocol": {"const": "bm-production-frames/1.0"},
+    "source_video": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+    "frame_count": {"type": "integer", "minimum": 1},
+    "modules": {"type": "object", "additionalProperties": false, "required": ["environment_camera", "character_l3"], "properties": {"environment_camera": {"$ref": "#/$defs/module"}, "character_l3": {"$ref": "#/$defs/module"}}}
+  },
+  "$defs": {
+    "module": {"type": "object", "additionalProperties": false, "required": ["frames"], "properties": {"frames": {"type": "array", "items": {"$ref": "#/$defs/frame"}}}},
+    "frame": {"type": "object", "additionalProperties": false, "required": ["source_index0", "state_ref", "generation_method", "evidence_png", "evidence_sha256"], "properties": {"source_index0": {"type": "integer", "minimum": 0}, "state_ref": {"type": "string", "minLength": 1}, "generation_method": {"type": "string", "minLength": 1}, "evidence_png": {"type": "string", "minLength": 1}, "evidence_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "asset_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "approved_rig_id": {"type": "string"}, "contact_status": {"enum": ["verified", "not_applicable", "unknown"]}}}
+  }
+}

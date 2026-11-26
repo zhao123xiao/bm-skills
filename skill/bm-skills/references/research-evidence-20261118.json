@@ -1,0 +1,121 @@
+{
+  "captured_utc": "2026-11-18T10:44:53.221735+00:00",
+  "collector": "Scrapling 0.4.12 Fetcher",
+  "records": [
+    {
+      "url": "https://www.ada.gov/law-and-regs/design-standards/2010-stds/",
+      "status": 200,
+      "sha256": "a2f0dc7adef43a4ace25e5f2792b7ab83a828e56d101f2ed84cbd40c77727554",
+      "title": "<title>2010 ADA Standards for Accessible Design | ADA.gov</title>",
+      "extracted_markers": {
+        "36 inches": 149107,
+        "915 mm": 373320,
+        "32 inches": 395136,
+        "404.2.3": 228518
+      }
+    },
+    {
+      "url": "https://www.access-board.gov/ada/guides/chapter-4-accessible-routes/",
+      "status": 200,
+      "sha256": "aadcb15eef7c4f9642cc0bc57f536ec5ffa8745bfd9471a3a4bd8ec0d8d43e49",
+      "title": "<title>\n    \n      Chapter 4: Accessible Routes\n    \n  </title>",
+      "extracted_markers": {
+        "36 inches": 48571,
+        "915 mm": -1,
+        "32 inches": 48582,
+        "404.2.3": -1
+      }
+    },
+    {
+      "repository": "IfcOpenShell/IfcOpenShell",
+      "status": 200,
+      "api_sha256": "91412a33b41e1f833a1c85baf0cc1b5d4c2fab5f16401fbdfd32e35091620100",
+      "html_url": "https://github.com/IfcOpenShell/IfcOpenShell",
+      "description": "Open source IFC library and geometry engine",
+      "stars_at_capture": 2968,
+      "updated_at": "2026-11-18T07:43:45Z",
+      "license_spdx": "LGPL-3.0",
+      "license_name": "GNU Lesser General Public License v3.0",
+      "readme_sha256": "561d658024adc8d2063fa147da1a208918fbdb3970d59a99f8395242bdea2cfc",
+      "readme_excerpt": "IfcOpenShell ============ <p align=\"center\"> <img src=\"https://github.com/IfcOpenShell/IfcOpenShell/assets/88302/34901387-e2dd-4a0c-8e38-9ffc32a66cde\"> </p> IfcOpenShell is an open source ([LGPL]) software library for working with Industry Foundation Classes ([IFC]). Complete parsing support is provided for [IFC2x3 TC1], [IFC4 Add2 TC1], IFC4x1, IFC4x2, and [IFC4x3 Add2]. Extensive geometric support is implemented for the IFC releases [IFC2x3 TC1] and [IFC4 Add2 TC1]. Extending with support for arbitrary IFC schemas is possible at compile-time when using C++ and at run-time when using Python. In addition to a C++ and Python API, IfcOpenShell comes with an ecosystem of tools, notably including IfcConvert (an application to convert IFC models to other formats), Bonsai (an add-on to Blender providing a graphical IFC authoring platform), and many other libraries, CLI apps, and more. Support is also provided for auxiliary standards such as BCF and IDS. For more information, see: * [IfcOpenShell Website](https://ifcopenshell.org) * [IfcOpenShell Documentation](https://docs.ifcopenshell.org) * [IfcOpenShell C++ Installation](https://docs.ifcopenshell.org/ifcopenshell/installation.html) * "
+    },
+    {
+      "repository": "Poly-Haven/polyhavenassets",
+      "status": 200,
+      "api_sha256": "1cf48338769ed9785e294dfc55f618e9ec14dd9e7250b1d511f724eea438c62d",
+      "html_url": "https://github.com/Poly-Haven/polyhavenassets",
+      "description": "A Blender add-on to integrate our assets natively in the asset browser",
+      "stars_at_capture": 550,
+      "updated_at": "2026-11-17T07:58:55Z",
+      "license_spdx": "GPL-3.0",
+      "license_name": "GNU General Public License v3.0",
+      "readme_sha256": "83edfefeea674c42993ff5689f2ffc62a2a49c585bc9a4fb9e6cd8f7e8bd7140",
+      "readme_excerpt": "# Poly Haven Assets Add-on A Blender add-on to integrate our assets natively in the asset browser. ![Screenshot](/screenshot.jpg) ## Features 1. Downloads all assets from [Poly Haven](https://polyhaven.com/), and list them under their respective categories in the Asset Browser. 2. Lets you swap the resolution of an asset to higher/lower resolutions any time after import (most are at least 8K). 3. Set the texture mapping scale to the correct real-world size according to the surfaces you've applied it to. 4. One-click setup of texture displacement with adaptive subdivision. 5. Simple HDRI rotation, brightness, and color temperature sliders. ## Installation This add-on is meant to be purchased on [Superhive](https://superhivemarket.com/products/poly-haven-asset-browser?ref=3841) or through [Patreon](https://www.patreon.com/posts/70974704) to support our work making new assets. > ## **Help make this add-on free for everyone!** > > While all [our assets](https://polyhaven.com/all) are 100% free to download, it costs us a lot to create them. By selling this add-on, we've been able to grow Poly Haven, creating over 1000 new assets and improving the quality of our work. > > **However, we d"
+    },
+    {
+      "repository": "CreativeDesigner3D/Library_Home_Builder",
+      "status": 200,
+      "api_sha256": "ecec0bf6e588cbf89979533ec690e9d58ba160bbe6216c3a9c2d50f79c106d65",
+      "html_url": "https://github.com/CreativeDesigner3D/Library_Home_Builder",
+      "description": "A PyClone Blender asset library designed to help with architectural and interior design",
+      "stars_at_capture": 121,
+      "updated_at": "2026-10-28T09:35:18Z",
+      "license_spdx": "GPL-3.0",
+      "license_name": "GNU General Public License v3.0",
+      "readme_sha256": "3d2ea399fec010bc8c5f630209b788553c90227bca08bdd0b69a7b1d9f36d2f0",
+      "readme_excerpt": "# Library_Home_Builder A PyClone Blender asset library designed to help with architectural and interior design"
+    },
+    {
+      "repository": "Larenju-Rai/open-mocap-blender",
+      "status": 200,
+      "api_sha256": "02848449c03ffa63a71cbaa7b8ab61e43ec6926db1072eefcb79916d0fc6df74",
+      "html_url": "https://github.com/Larenju-Rai/open-mocap-blender",
+      "description": "Open Mocap is an open-source Blender addon for AI-powered motion capture. It supports offline full-body pose tracking, real-time + offline hand tracking, and easy retargeting to any rig. Designed for artists, animators, and researchers who want fast, accessible mocap inside Blender—no external software required.",
+      "stars_at_capture": 134,
+      "updated_at": "2026-11-15T18:04:00Z",
+      "license_spdx": "MIT",
+      "license_name": "MIT License",
+      "readme_sha256": "86af48c762b6078bbf81c720a0d8683d3715f52c3b4ecf1b87a8729a1c95c252",
+      "readme_excerpt": "🎬 Open Mocap — AI-Powered Motion Capture for Blender Open Mocap is an open-source Blender add-on for AI-powered motion capture. It supports offline full-body pose tracking, offline + real-time hand tracking, and easy retargeting to any rig. Designed for artists, animators, and researchers who want fast, accessible motion capture inside Blender—no external software required. --- ⚠️ Blender & Dependencies Compatibility Open Mocap is compatible only with Blender 4.0.0 and earlier. Newer Blender versions currently do not support the add-on. Best Compatibilty as of now: Blender: 4.0.0 or earlier Python: 3.10 (Blender’s bundled Python — no separate installation required) MediaPipe: 0.10.14 (Must be installed using the addon) OpenCV-Python: 4.11.0.86 (Must be installed using the addon) CVZone: 1.6.1 (Must be installed using the addon) > **Developer Note:** > To ensure Open Mocap works correctly, install the versions listed above. Using newer versions of MediaPipe, OpenCV, CVZone, or Python may cause runtime errors. > However, developers are welcome to experiment with different versions to identify the best compatible setup. > ⚠️ While installing OpenCV, many times a dummy or incorrect ver"
+    },
+    {
+      "repository": "mehulcode12/vid2anim",
+      "status": 200,
+      "api_sha256": "b5b3a05345378653406ba6c7228fb8c3e0b15d0ee15ad31e7ae5e20f11fc45ea",
+      "html_url": "https://github.com/mehulcode12/vid2anim",
+      "description": "Animate any 3D character (Mixamo, VRM, Rigify, UE5) from video or photos using AI motion capture and universal retargeting. 100% CPU-compatible, Blender add-on included.",
+      "stars_at_capture": 10,
+      "updated_at": "2026-11-12T22:30:41Z",
+      "license_spdx": "MIT",
+      "license_name": "MIT License",
+      "readme_sha256": "ac70a6bc47a80341157743b3301928016fe341a55a59c6451cb8eba2eb1ab6b7",
+      "readme_excerpt": "<div align=\"center\"> # vid2anim ### AI Motion Capture & Universal 3D Character Retargeting Studio **Turn any video or photo into production-ready 3D character animations.** Works with **Mixamo, VRM / VTubers, Blender Rigify, Unreal Engine Mannequins, Daz3D**, and even **raw unrigged meshes**. [![Python 3.10 - 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB.svg?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Blender 3.0 - 4.2+ LTS](https://img.shields.io/badge/Blender-3.0%20to%204.2+-E87D0D.svg?style=flat&logo=blender&logoColor=white)](https://www.blender.org/) [![Triple AI Engines](https://img.shields.io/badge/Engines-MediaPipe%20%7C%20DWPose%20%7C%20GVHMR%20(SMPL--X)-blue.svg?style=flat)](https://github.com/mehulcode12/vid2anim) [![Drive Isolation](https://img.shields.io/badge/Storage-Zero%20C%3A%20Drive%20Writes%20(Project--Isolated)-00C853.svg?style=flat)](https://github.com/mehulcode12/vid2anim) [![Output: GLB & BVH](https://img.shields.io/badge/Output-glTF%202.0%20(.glb)%20%7C%20BVH-673AB7.svg?style=flat)](https://gith"
+    },
+    {
+      "repository": "kabrownie/miondoko",
+      "status": 200,
+      "api_sha256": "ac35601d878fd060dbcd8985db9fc4706d3af245a16eac482328cc4ded43b998",
+      "html_url": "https://github.com/kabrownie/miondoko",
+      "description": "Blender addon to retarget Mixamo animations to a Rigify rig ",
+      "stars_at_capture": 0,
+      "updated_at": "2024-11-28T14:12:51Z",
+      "license_spdx": null,
+      "license_name": null,
+      "readme_sha256": "4f83987183093aaf6295c10be70c2ebe99b5f6eee1beb47fc2f89f62ff5b4682",
+      "readme_excerpt": "# miondoko Blender addon to retarget Mixamo animations to a Rigify rig"
+    },
+    {
+      "repository": "CMU-Perceptual-Computing-Lab/openpose",
+      "status": 200,
+      "api_sha256": "f6d12a5abd7c87df39a1aa43cd7e6739840777a2b8fd40ede067a1bdbbc95472",
+      "html_url": "https://github.com/CMU-Perceptual-Computing-Lab/openpose",
+      "description": "OpenPose: Real-time multi-person keypoint detection library for body, face, hands, and foot estimation",
+      "stars_at_capture": 34594,
+      "updated_at": "2026-11-18T10:04:03Z",
+      "license_spdx": "NOASSERTION",
+      "license_name": "Other",
+      "readme_sha256": "d9215860916775164dfbe2714cb6d3874f24a68ed3af662b4d1535f3224555d3",
+      "readme_excerpt": "<div align=\"center\"> <img src=\".github/Logo_main_black.png\" width=\"300\"> </div> ----------------- | **Build Type** |`Linux` |`MacOS` |`Windows` | | :---: | :---: | :---: | :---: | | **Build Status** | [![Status](https://github.com/CMU-Perceptual-Computing-Lab/openpose/workflows/CI/badge.svg)](https://github.com/CMU-Perceptual-Computing-Lab/openpose/actions) | [![Status](https://github.com/CMU-Perceptual-Computing-Lab/openpose/workflows/CI/badge.svg)](https://github.com/CMU-Perceptual-Computing-Lab/openpose/actions) | [![Status](https://ci.appveyor.com/api/projects/status/5leescxxdwen77kg/branch/master?svg=true)](https://ci.appveyor.com/project/gineshidalgo99/openpose/branch/master) | [**OpenPose**](https://github.com/CMU-Perceptual-Computing-Lab/openpose) has represented the **first real-time multi-person system to jointly detect human body, hand, facial, and foot keypoints (in total 135 keypoints) on single images**. It is **authored by** [**Ginés Hidalgo**](https://www.gineshidalgo.com), [**Zhe Cao**](https://people.eecs.berkeley.edu/~zhecao), [**Tomas Simon**](http://www.cs.cmu.edu/~tsimon), [**Shih-En Wei**](https://scholar.google.com/citations?user=sFQD3k4AAAAJ&hl=en), [**Yaad"
+    }
+  ]
+}

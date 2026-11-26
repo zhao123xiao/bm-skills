@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/bm/1.1/l3-motion-run.schema.json",
+  "title": "L3MotionRun",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "source_video",
+    "l3_asset_sha256",
+    "bone_map",
+    "frames",
+    "status"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "bm-l3-motion-run/1.0"
+    },
+    "source_video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "decoded_frames"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "decoded_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time_base": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+        }
+      }
+    },
+    "l3_asset_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "bone_map": {
+      "type": "string",
+      "minLength": 1
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
+    },
+    "status": {
+      "enum": [
+        "bake_ready",
+        "diagnostic_bake_ready",
+        "blocked"
+      ]
+    },
+    "blocking_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "bone_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "observations_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_index0",
+        "bones",
+        "contacts",
+        "status"
+      ],
+      "properties": {
+        "source_index0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bones": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "target",
+              "channel",
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "channel": {
+                "enum": [
+                  "fk_rotation",
+                  "ik_target",
+                  "ik_pole",
+                  "root_translation"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          }
+        },
+        "contacts": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "mesh_checks": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "status": {
+          "enum": [
+            "candidate",
+            "blocked"
+          ]
+        },
+        "source_pts": {
+          "type": "integer"
+        },
+        "source_frame_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "diagnostic_notes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "bake_ready"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "bone_map_sha256",
+          "observations_sha256",
+          "blocking_reasons"
+        ],
+        "properties": {
+          "blocking_reasons": {
+            "maxItems": 0
+          },
+          "source_video": {
+            "required": [
+              "time_base"
+            ]
+          },
+          "frames": {
+            "items": {
+              "required": [
+                "source_pts",
+                "source_frame_sha256"
+              ],
+              "properties": {
+                "status": {
+                  "const": "candidate"
+                },
+                "bones": {
+                  "minProperties": 1
+                },
+                "contacts": {
+                  "required": [
+                    "left_foot",
+                    "right_foot",
+                    "left_palm",
+                    "right_palm"
+                  ],
+                  "minProperties": 4,
+                  "maxProperties": 4,
+                  "additionalProperties": {
+                    "enum": [
+                      "verified",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "diagnostic_bake_ready"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "bone_map_sha256",
+          "observations_sha256",
+          "blocking_reasons"
+        ],
+        "properties": {
+          "blocking_reasons": {
+            "minItems": 1
+          },
+          "source_video": {
+            "required": [
+              "time_base"
+            ]
+          },
+          "frames": {
+            "items": {
+              "required": [
+                "source_pts",
+                "source_frame_sha256",
+                "diagnostic_notes"
+              ],
+              "properties": {
+                "status": {
+                  "const": "candidate"
+                },
+                "bones": {
+                  "minProperties": 1
+                },
+                "contacts": {
+                  "required": [
+                    "left_foot",
+                    "right_foot",
+                    "left_palm",
+                    "right_palm"
+                  ],
+                  "minProperties": 4,
+                  "maxProperties": 4,
+                  "additionalProperties": {
+                    "enum": [
+                      "verified",
+                      "not_applicable",
+                      "unknown"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

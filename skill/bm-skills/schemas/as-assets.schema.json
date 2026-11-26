@@ -1,0 +1,845 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/as/v1/as-assets.schema.json",
+  "title": "AssetSurvey",
+  "description": "Per-asset survey document for whitebox reconstruction from an input video. Video dimensions, frame count, and shot layout are project-derived metadata; semantic cross-field validation is performed by tools/as_validate.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meta",
+    "assets",
+    "omitted",
+    "anchors",
+    "shots"
+  ],
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "omitted": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/omitted"
+      }
+    },
+    "anchors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/anchor"
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/shot"
+      }
+    }
+  },
+  "$defs": {
+    "vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_id",
+        "schema_version",
+        "unit",
+        "axes",
+        "video",
+        "grid",
+        "created_utc",
+        "measurement_basis"
+      ],
+      "properties": {
+        "scene_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{2,31}$"
+        },
+        "schema_version": {
+          "const": "1.0.1"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "relative_unit"
+          ],
+          "description": "m only when metric scale is anchored; otherwise relative_unit."
+        },
+        "created_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "axes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "up",
+            "forward",
+            "origin"
+          ],
+          "properties": {
+            "up": {
+              "const": "+Z"
+            },
+            "forward": {
+              "const": "+X"
+            },
+            "origin": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Human-readable datum, e.g. ground point under camera optical centre at frame 1 of shot S1."
+            }
+          }
+        },
+        "video": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "width",
+            "height",
+            "n_frames",
+            "fps",
+            "pixel_aspect",
+            "shot_count"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "maxLength": 260
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "n_frames": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "fps": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "pixel_aspect": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "shot_count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Must equal the number of entries in shots; derived from the analyzed video."
+            },
+            "fps_source": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        },
+        "grid": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional visualization configuration. These values do not define metric scale and must never be used as universal acceptance thresholds.",
+          "properties": {
+            "ground_pitch_m": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "major_pitch_m": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "screen_pitch_px": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "basis": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "tool_versions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "measurement_basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scale_status",
+            "description",
+            "evidence_ids"
+          ],
+          "properties": {
+            "scale_status": {
+              "enum": [
+                "measured",
+                "relative_only",
+                "unknown"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "anchor_ids": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence_ids": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "method": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "uncertainty_note": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source_index0_start",
+        "source_index0_end",
+        "camera_model",
+        "scale_anchor_id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+        },
+        "source_index0_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_index0_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "camera_model": {
+          "enum": [
+            "pinhole_static_intrinsics",
+            "pinhole_rolling_vp",
+            "unknown"
+          ]
+        },
+        "scale_anchor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^ANCH-[A-Z0-9]{2,8}-[0-9]{3}$"
+        },
+        "vp_uv": {
+          "$ref": "#/$defs/vec2"
+        },
+        "horizon_y_px": {
+          "type": "number",
+          "minimum": 0
+        },
+        "focal_px": {
+          "$ref": "#/$defs/vec2"
+        },
+        "camera_height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "roll_deg": {
+          "type": "number",
+          "description": "Measured/estimated camera roll in degrees; no universal range."
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "value_m",
+        "tol_m",
+        "frames"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ANCH-[A-Z0-9]{2,8}-[0-9]{3}$"
+        },
+        "type": {
+          "enum": [
+            "ground_grid_tile",
+            "door_width",
+            "door_height",
+            "handrail_height",
+            "sign_size",
+            "ceiling_height",
+            "floor_tile",
+            "character_height",
+            "known_prop",
+            "corridor_width"
+          ]
+        },
+        "asset_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tol_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "frames": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "class",
+        "name",
+        "state",
+        "dims_m",
+        "pose",
+        "method",
+        "reference_anchor_id",
+        "confidence",
+        "uncertainty_m",
+        "evidence_frames",
+        "must_appear",
+        "must_not_appear",
+        "material",
+        "lod"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(ARCH|FIX|PROP|CHAR)-[A-Z][A-Z0-9]{1,14}-[0-9]{3}$"
+        },
+        "class": {
+          "enum": [
+            "floor",
+            "wall",
+            "ceiling",
+            "column",
+            "beam",
+            "door_opening",
+            "door_frame",
+            "door_leaf",
+            "window",
+            "glass_partition",
+            "threshold",
+            "baseboard",
+            "ceiling_cove",
+            "corridor_junction",
+            "luminaire",
+            "wall_sign",
+            "handrail",
+            "extinguisher_cabinet",
+            "dispenser",
+            "socket_switch",
+            "hvac_diffuser",
+            "sprinkler",
+            "curtain_track",
+            "notice_board",
+            "gurney",
+            "wheelchair",
+            "iv_pole",
+            "bin",
+            "chair",
+            "bed",
+            "cart",
+            "monitor",
+            "plant",
+            "mop_bucket",
+            "bench",
+            "linen_trolley",
+            "char_proxy",
+            "char_contact",
+            "char_occluder",
+            "opening",
+            "partition",
+            "stair",
+            "ramp",
+            "railing",
+            "furniture",
+            "equipment",
+            "vehicle",
+            "vegetation",
+            "terrain",
+            "waterbody",
+            "road",
+            "bridge",
+            "generic_prop",
+            "display",
+            "light_source",
+            "signage"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "state": {
+          "enum": [
+            "static",
+            "static_movable",
+            "movable",
+            "door_leaf",
+            "character"
+          ]
+        },
+        "dims_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "w",
+            "h",
+            "d"
+          ],
+          "properties": {
+            "w": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "h": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "d": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "pose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position_m",
+            "yaw_deg"
+          ],
+          "properties": {
+            "position_m": {
+              "description": "Centre of the bottom face (z = min).",
+              "$ref": "#/$defs/vec3"
+            },
+            "yaw_deg": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "quat": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "Optional [w,x,y,z], normalised to 1e-3. Overrides yaw_deg."
+            }
+          }
+        },
+        "volume": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value_m3",
+            "method",
+            "sigma_pct"
+          ],
+          "properties": {
+            "value_m3": {
+              "type": "number",
+              "minimum": 0
+            },
+            "method": {
+              "enum": [
+                "box",
+                "prism",
+                "depth_voxel",
+                "mesh_watertight"
+              ]
+            },
+            "sigma_pct": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "surface_area": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value_m2",
+            "method",
+            "sigma_pct"
+          ],
+          "properties": {
+            "value_m2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "method": {
+              "enum": [
+                "box_sum",
+                "homography_polygon",
+                "mesh_sum",
+                "proxy_estimate"
+              ]
+            },
+            "sigma_pct": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "method": {
+          "enum": [
+            "homography_plane",
+            "vp_box_2pt",
+            "depth_backproject",
+            "mesh_fit",
+            "prior_categorical",
+            "manual_measure"
+          ]
+        },
+        "reference_anchor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^ANCH-[A-Z0-9]{2,8}-[0-9]{3}$"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "uncertainty_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "w",
+            "h",
+            "d"
+          ],
+          "properties": {
+            "w": {
+              "type": "number",
+              "minimum": 0
+            },
+            "h": {
+              "type": "number",
+              "minimum": 0
+            },
+            "d": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "evidence_frames": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "frame1",
+              "source_index0",
+              "shot",
+              "role",
+              "bbox_xywh_px"
+            ],
+            "properties": {
+              "frame1": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source_index0": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shot": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+              },
+              "role": {
+                "enum": [
+                  "first_seen",
+                  "best_view",
+                  "scale_ref",
+                  "last_seen",
+                  "contact"
+                ]
+              },
+              "bbox_xywh_px": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        "must_appear": {
+          "type": "boolean"
+        },
+        "must_not_appear": {
+          "type": "boolean"
+        },
+        "material": {
+          "enum": [
+            "plaster",
+            "painted_concrete",
+            "vinyl_floor",
+            "acoustic_tile",
+            "glass",
+            "metal_brushed",
+            "metal_painted",
+            "wood",
+            "fabric",
+            "plastic_white",
+            "rubber",
+            "unknown"
+          ]
+        },
+        "color_srgb_hex": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^#[0-9A-F]{6}$"
+        },
+        "lod": {
+          "enum": [
+            "L0_box",
+            "L1_box_recess",
+            "L2_mesh",
+            "OMIT_PROXY"
+          ]
+        },
+        "tri_budget": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flags": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "enum": [
+              "specular",
+              "mirror",
+              "thin_glass",
+              "transparent",
+              "texture_only",
+              "unknown_scale",
+              "swap_suspect",
+              "occluder",
+              "glare",
+              "low_texture"
+            ]
+          }
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "must_not_appear": {
+                "const": true
+              }
+            },
+            "required": [
+              "must_not_appear"
+            ]
+          },
+          "then": {
+            "properties": {
+              "lod": {
+                "const": "OMIT_PROXY"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "lod": {
+                  "const": "OMIT_PROXY"
+                }
+              },
+              "required": [
+                "lod"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "volume",
+              "surface_area"
+            ]
+          }
+        }
+      ]
+    },
+    "omitted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "class_name",
+        "reason",
+        "frame_range",
+        "bbox_xywh_px"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^OMIT-[A-Z0-9]{2,8}-[0-9]{3}$"
+        },
+        "class_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "reason": {
+          "enum": [
+            "too_small",
+            "texture_only",
+            "reflection",
+            "transient",
+            "offscreen_never_clear",
+            "uncertain_identity",
+            "outside_lod_budget"
+          ]
+        },
+        "frame_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "bbox_xywh_px": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "estimated_size_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}

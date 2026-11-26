@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/ai-frame-review/1.0/schema.json",
+  "title": "AIFrameReviewRun",
+  "description": "AI-authored visual comparison records. Structural conformance and full frame coverage do not certify visual truth or user approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "reviewer",
+    "records"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "bm-ai-frame-review/1.0"
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "review_date",
+        "prompt_version"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "review_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "system_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "prompt_version": {
+          "type": "string",
+          "const": "bm-ai-frame-review/1.0"
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    }
+  },
+  "$defs": {
+    "categoryOutcome": {
+      "enum": [
+        "aligned",
+        "deviation",
+        "unknown",
+        "not_visible"
+      ]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_index0",
+        "frame_number1",
+        "shot_id",
+        "comparison_sha256",
+        "status",
+        "confidence",
+        "categories",
+        "issues"
+      ],
+      "properties": {
+        "source_index0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frame_number1": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "shot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "comparison_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "aligned",
+            "deviation",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unknown_reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "categories": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scene_camera",
+            "composition_scale",
+            "character_pose",
+            "action_timing",
+            "contact_occlusion",
+            "lighting_visibility",
+            "continuity_semantics"
+          ],
+          "properties": {
+            "scene_camera": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "composition_scale": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "character_pose": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "action_timing": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "contact_occlusion": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "lighting_visibility": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "continuity_semantics": {
+              "$ref": "#/$defs/categoryOutcome"
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          }
+        }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issue_id",
+        "category",
+        "severity",
+        "description",
+        "evidence"
+      ],
+      "properties": {
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]{1,31}$"
+        },
+        "category": {
+          "enum": [
+            "scene_camera",
+            "composition_scale",
+            "character_pose",
+            "action_timing",
+            "contact_occlusion",
+            "lighting_visibility",
+            "continuity_semantics"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "measurement": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "panel"
+          ],
+          "properties": {
+            "panel": {
+              "enum": [
+                "source",
+                "whitebox",
+                "both"
+              ]
+            },
+            "bbox_norm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "description": "Optional normalized [x1,y1,x2,y2] within the selected panel."
+            },
+            "bbox_panel": {
+              "enum": [
+                "source",
+                "whitebox"
+              ],
+              "description": "Required when panel=both and bbox_norm is provided; identifies which half the normalized box uses."
+            }
+          }
+        }
+      }
+    }
+  }
+}

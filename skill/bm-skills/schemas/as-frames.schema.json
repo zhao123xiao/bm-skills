@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/as/v1/as-frames.schema.json",
+  "title": "AssetFrameTracks",
+  "description": "Per-frame projection/tracking records. Coordinates refer to the source video dimensions declared in the paired asset-survey document; cross-field bounds and shot membership are checked by tools/as_validate.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.1"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 260
+    },
+    "sample_policy": {
+      "enum": [
+        "dense_must_appear",
+        "sparse_every5",
+        "sparse_every10"
+      ]
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/frame"
+      },
+      "description": "Maximum record count is project/profile-specific and is checked against --profile when configured."
+    }
+  },
+  "$defs": {
+    "vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "shot",
+        "source_index0",
+        "frame1",
+        "corners_px",
+        "bbox_xywh_px",
+        "vis",
+        "occlusion",
+        "contact",
+        "residual_px",
+        "area_px2",
+        "src"
+      ],
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^(ARCH|FIX|PROP|CHAR)-[A-Z][A-Z0-9]{1,14}-[0-9]{3}$"
+        },
+        "shot": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+        },
+        "source_index0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frame1": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "t_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "corners_px": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/vec2"
+          },
+          "description": "4 = front-face quad (TL,TR,BR,BL); 8 = full box corners ordered by project convention."
+        },
+        "bbox_xywh_px": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "keypoints": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "xy",
+              "vis"
+            ],
+            "properties": {
+              "name": {
+                "enum": [
+                  "floor_contact",
+                  "top_centre",
+                  "handle",
+                  "hinge",
+                  "head_top",
+                  "foot_left",
+                  "foot_right",
+                  "centre"
+                ]
+              },
+              "xy": {
+                "$ref": "#/$defs/vec2"
+              },
+              "vis": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "vis": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "occlusion": {
+          "enum": [
+            "visible",
+            "partial",
+            "occluded",
+            "offscreen",
+            "unknown"
+          ]
+        },
+        "occluders": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "string"
+          }
+        },
+        "contact": {
+          "enum": [
+            "floor",
+            "wall",
+            "hand_hold",
+            "prop_support",
+            "none",
+            "unknown"
+          ]
+        },
+        "residual_px": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "area_px2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "src": {
+          "enum": [
+            "sam2",
+            "cotracker",
+            "flow",
+            "manual",
+            "interp"
+          ]
+        },
+        "flag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "swap_suspect",
+            "low_texture",
+            "motion_blur",
+            "glare",
+            null
+          ]
+        }
+      }
+    }
+  }
+}

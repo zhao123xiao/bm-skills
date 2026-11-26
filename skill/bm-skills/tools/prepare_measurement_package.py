@@ -1,0 +1,821 @@
+#!/usr/bin/env python3
+"""Prepare the two-set measurement frame package (keyframes + all frames).
+
+Contract v2.0 replaces the per-shot frame explosion with exactly two flat raster
+sets plus Markdown:
+
+    measurement/
+      keyframe-survey.md      # scene measurement report (agent-written)
+      full-frame-index.md     # one row per decoded frame
+      issues.md               # problem ledger: frame path + pixel bbox, never a crop
+      manifest.jsonl          # machine-readable index, hashes, sizes
+      frames/keyframes/       # native-resolution lossless PNG, flat, f%06d
+      frames/all-frames/      # every decoded frame, native resolution, JPEG
+
+There is no per-shot directory, no overlay/board/thumbnail directory, and no
+cropped derivative image. A defect is recorded in ``issues.md`` as a bounding
+box in native pixels pointing at the frame that already exists. Downstream agents
+read frames by index range, not by folder.
+
+This tool extracts and indexes evidence only. It does not detect shots, choose
+semantic keyframes (the orchestrator must justify each one), measure geometry, or
+make visual judgments.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+PROTOCOL = "bm-measurement-frame-package/2.0"
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+FRAME_FILE = re.compile(r"^f(\d{6})\.(png|jpg)$")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".exr"}
+KEYFRAME_DIR = Path("frames") / "keyframes"
+ALL_FRAME_DIR = Path("frames") / "all-frames"
+SEVERITIES = ("blocker", "major", "minor", "note")
+STATUSES = ("open", "fixed", "accepted", "unknown")
+ISSUE_COLUMNS = ("issue_id", "shot", "frame", "frame_path", "bbox_px", "region",
+                 "severity", "observation", "evidence", "status")
+
+
+class PackageError(Exception):
+    pass
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def run_json(command: list[str]) -> dict[str, Any]:
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise PackageError(f"could not execute {command[0]}: {exc}") from None
+    if result.returncode:
+        raise PackageError(result.stderr.strip()[-3000:] or f"command failed ({result.returncode})")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise PackageError(f"tool did not return valid JSON: {exc}") from None
+
+
+def probe_video(video: Path, ffprobe: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    stream_doc = run_json([
+        ffprobe, "-v", "error", "-count_frames", "-select_streams", "v:0",
+        "-show_entries",
+        "stream=codec_name,width,height,sample_aspect_ratio,avg_frame_rate,r_frame_rate,time_base,nb_read_frames",
+        "-of", "json", str(video),
+    ])
+    streams = stream_doc.get("streams", [])
+    if len(streams) != 1:
+        raise PackageError("expected exactly one selected primary video stream")
+    stream = streams[0]
+    try:
+        width, height = int(stream["width"]), int(stream["height"])
+    except (KeyError, TypeError, ValueError):
+        raise PackageError("video width/height are unavailable") from None
+    if width < 1 or height < 1:
+        raise PackageError("video dimensions must be positive")
+
+    frame_doc = run_json([
+        ffprobe, "-v", "error", "-select_streams", "v:0", "-show_frames",
+        "-show_entries", "frame=best_effort_timestamp,best_effort_timestamp_time,pts,pts_time",
+        "-of", "json", str(video),
+    ])
+    frames = frame_doc.get("frames", [])
+    if not frames:
+        raise PackageError("ffprobe returned no decoded video frames")
+    declared_count = stream.get("nb_read_frames")
+    if declared_count not in (None, "N/A"):
+        try:
+            if int(declared_count) != len(frames):
+                raise PackageError(f"ffprobe count_frames={declared_count} but show_frames returned {len(frames)}")
+        except ValueError:
+            raise PackageError(f"invalid nb_read_frames value: {declared_count}") from None
+    meta = {
+        "codec": stream.get("codec_name"),
+        "width": width,
+        "height": height,
+        "sample_aspect_ratio": stream.get("sample_aspect_ratio"),
+        "avg_frame_rate": stream.get("avg_frame_rate"),
+        "r_frame_rate": stream.get("r_frame_rate"),
+        "time_base": stream.get("time_base"),
+        "decoded_frames": len(frames),
+    }
+    return meta, frames
+
+
+def load_shots(path: Path, n_frames: int) -> list[dict[str, Any]]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise PackageError(f"could not read shots JSON: {exc}") from None
+    shots = raw.get("shots") if isinstance(raw, dict) else raw
+    if not isinstance(shots, list) or not shots:
+        raise PackageError("shots JSON must contain a non-empty shots array")
+    normalized = []
+    for position, shot in enumerate(shots):
+        if not isinstance(shot, dict):
+            raise PackageError(f"shot {position} must be an object")
+        shot_id = shot.get("id", shot.get("shot_id"))
+        start = shot.get("source_index0_start", shot.get("start_frame"))
+        end = shot.get("source_index0_end", shot.get("end_frame"))
+        scene_id = shot.get("scene_id")
+        if not isinstance(shot_id, str) or not SAFE_ID.fullmatch(shot_id):
+            raise PackageError(f"shot {position} id must match {SAFE_ID.pattern}")
+        if not isinstance(start, int) or not isinstance(end, int) or end < start:
+            raise PackageError(f"shot {shot_id} requires a valid inclusive source-index range")
+        if scene_id is not None and (not isinstance(scene_id, str) or not SAFE_ID.fullmatch(scene_id)):
+            raise PackageError(f"shot {shot_id} scene_id must match {SAFE_ID.pattern}")
+        normalized.append({"id": shot_id, "scene_id": scene_id,
+                           "source_index0_start": start, "source_index0_end": end})
+    normalized.sort(key=lambda item: item["source_index0_start"])
+    if normalized[0]["source_index0_start"] != 0:
+        raise PackageError("shot ranges must begin at source_frame_index 0")
+    if normalized[-1]["source_index0_end"] != n_frames - 1:
+        raise PackageError(f"shot ranges must end at {n_frames - 1}")
+    for index, shot in enumerate(normalized):
+        if shot["source_index0_start"] < 0 or shot["source_index0_end"] >= n_frames:
+            raise PackageError(f"shot {shot['id']} is outside decoded frame range")
+        if index and shot["source_index0_start"] != normalized[index - 1]["source_index0_end"] + 1:
+            raise PackageError(f"shot ranges overlap or have a gap before {shot['id']}")
+    ids = [shot["id"] for shot in normalized]
+    if len(ids) != len(set(ids)):
+        raise PackageError("shot ids must be unique")
+    return normalized
+
+
+def load_keyframes(spec: str, n_frames: int) -> list[dict[str, Any]]:
+    """Parse an explicit keyframe list.
+
+    Accepts a comma-separated index list or a JSON file holding either a list of
+    integers or a list of objects with ``index`` and optional ``reason``. A fixed
+    interval is deliberately not supported: keyframes must be justified by
+    geometric information gain, which this tool cannot judge.
+    """
+    text = spec.strip()
+    raw: Any
+    if text.startswith("[") or text.startswith("{"):
+        raw = json.loads(text)
+    else:
+        candidate = Path(spec).expanduser()
+        if candidate.is_file():
+            raw = json.loads(candidate.read_text(encoding="utf-8"))
+        else:
+            raw = [item for item in text.split(",") if item.strip()]
+
+    if isinstance(raw, dict):
+        raw = raw.get("keyframes", raw.get("frames"))
+    if not isinstance(raw, list) or not raw:
+        raise PackageError("--keyframes must resolve to a non-empty list")
+
+    normalized: list[dict[str, Any]] = []
+    for position, item in enumerate(raw):
+        if isinstance(item, bool) or not isinstance(item, (int, str, dict)):
+            raise PackageError(f"keyframe entry {position} must be an index or object")
+        if isinstance(item, dict):
+            index = item.get("index", item.get("source_frame_index"))
+            reason = item.get("reason") or item.get("selection_reason") or ""
+        else:
+            index = item
+            reason = ""
+        if isinstance(index, str):
+            if not index.strip().isdigit():
+                raise PackageError(f"keyframe entry {position} has a non-numeric index: {index!r}")
+            index = int(index.strip())
+        if not isinstance(index, int) or not 0 <= index < n_frames:
+            raise PackageError(f"keyframe index out of range 0..{n_frames - 1}: {index!r}")
+        if not isinstance(reason, str):
+            raise PackageError(f"keyframe {index} reason must be a string")
+        normalized.append({"source_frame_index": index, "reason": reason.strip()})
+
+    normalized.sort(key=lambda item: item["source_frame_index"])
+    seen = set()
+    for item in normalized:
+        if item["source_frame_index"] in seen:
+            raise PackageError(f"duplicate keyframe index {item['source_frame_index']}")
+        seen.add(item["source_frame_index"])
+    return normalized
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(24)
+        if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+            raise ValueError("invalid PNG signature/IHDR")
+        return struct.unpack(">II", header[16:24])
+    except (OSError, ValueError, struct.error) as exc:
+        raise PackageError(f"invalid extracted PNG {path.name}: {exc}") from None
+
+
+def encode_jpeg(source: Path, target: Path, quality: int, subsampling: int) -> None:
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise PackageError("Pillow is required to encode the all-frames JPEG set; install Pillow>=10") from None
+    try:
+        with Image.open(source) as image:
+            image.convert("RGB").save(
+                target, "JPEG", quality=quality, subsampling=subsampling, optimize=False, progressive=False,
+            )
+    except (OSError, ValueError) as exc:
+        raise PackageError(f"could not encode {target.name}: {exc}") from None
+
+
+def md_cell(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def human_mb(value: float) -> str:
+    return f"{value:.1f} MB"
+
+
+def estimate_all_frames_bytes(source: Path, quality: int, subsampling: int) -> int:
+    """Encode the middle frame in memory to project the all-frames set size."""
+    try:
+        from PIL import Image
+        import io
+    except ImportError:
+        return 0
+    buffer = io.BytesIO()
+    with Image.open(source) as image:
+        image.convert("RGB").save(buffer, "JPEG", quality=quality, subsampling=subsampling, optimize=True)
+    return buffer.tell()
+
+
+def write_markdown(out: Path, source: Path, source_hash: str, media: dict[str, Any],
+                   shots: list[dict[str, Any]], keyframes: list[dict[str, Any]],
+                   frame_rows: list[dict[str, Any]], manifest_path: Path) -> None:
+    shot_of = {}
+    for shot in shots:
+        for index in range(shot["source_index0_start"], shot["source_index0_end"] + 1):
+            shot_of[index] = shot
+    keyframe_of = {item["source_frame_index"]: item for item in keyframes}
+
+    lines = [
+        "# 关键帧场景测绘报告",
+        "",
+        "> 状态：`measurement_pending`。由测绘 Agent 按 `references/measurement-work-package.md` 完成；",
+        "> 本文件是全片唯一的场景测量正文，不另建测量图、切片图或联系表文件。",
+        "",
+        "## 0. 源视频/解码锁定",
+        f"- source_file: `{source}`",
+        f"- source_sha256: `{source_hash}`",
+        f"- video: {media['width']}x{media['height']}, SAR={media['sample_aspect_ratio']}, "
+        f"avg_frame_rate={media['avg_frame_rate']}, time_base={media['time_base']}",
+        f"- decoded_frames_N: {media['decoded_frames']}",
+        f"- manifest: `manifest.jsonl` (SHA-256 `{sha256(manifest_path)}`)",
+        f"- 帧集: `{KEYFRAME_DIR.as_posix()}/` = 原生 PNG（测量基准）; "
+        f"`{ALL_FRAME_DIR.as_posix()}/` = 全部 {media['decoded_frames']} 帧 JPEG q{media['jpeg_quality']}"
+        f"（对照/时序/白模基准）。二者都是原生 {media['width']}x{media['height']}，扁平命名 `f%06d`。",
+        "",
+        "## 1. 镜头/场景总览",
+        "",
+        "| shot_id | scene_id | first_index0 | last_index0 | cut evidence | camera/parallax | unresolved |",
+        "|---|---|---:|---:|---|---|---|",
+    ]
+    for shot in shots:
+        lines.append(f"| {shot['id']} | {shot.get('scene_id') or ''} | {shot['source_index0_start']} | "
+                     f"{shot['source_index0_end']} | pending | pending | pending |")
+
+    lines += [
+        "",
+        "## 2. 关键帧索引（每个关键帧必须写明几何信息增益）",
+        "",
+        "| keyframe_id | shot_id | source_frame_index | PTS | keyframe_path | selection reason | measurements enabled |",
+        "|---|---|---:|---:|---|---|---|",
+    ]
+    for item in keyframes:
+        index = item["source_frame_index"]
+        shot = shot_of.get(index)
+        lines.append(
+            f"| K{index:06d} | {shot['id'] if shot else ''} | {index} | {frame_rows[index]['pts']} | "
+            f"`{KEYFRAME_DIR.as_posix()}/f{index:06d}.png` | {md_cell(item['reason']) or 'pending'} | pending |"
+        )
+
+    lines += [
+        "",
+        "## 3. 全片资产表",
+        "",
+        "| asset_id | name/class | shot_ids | shape/ratio | relative dimensions/position | observed/estimated/inferred | confidence | build decision |",
+        "|---|---|---|---|---|---|---|---|",
+        "",
+        "## 4. 逐镜测量",
+        "",
+        "每镜按下方条目填写；引用帧一律写 `frames/all-frames/f%06d.jpg` 或 `frames/keyframes/f%06d.png`，",
+        "需要指出局部问题时写像素 bbox 到 `issues.md`，不要切图。",
+        "",
+    ]
+    for shot in shots:
+        lines += [
+            f"### {shot['id']}（{shot['source_index0_start']}–{shot['source_index0_end']}）",
+            "",
+            "- scene_id:",
+            "- camera/自由度和视差依据:",
+            "- 资产清单与可见状态:",
+            "- 形状/比例/相对尺寸/相对位置:",
+            "- 走廊/墙面方向与投影证据（消失点、地平线、线段角）:",
+            "- 光线/阴影/可见性:",
+            "- 预测（inferred）与假设:",
+            "- 未决项:",
+            "",
+        ]
+    (out / "keyframe-survey.md").write_text("\n".join(lines), encoding="utf-8")
+
+    index_lines = [
+        "# 全解码帧制作索引",
+        "",
+        f"> `source_frame_index=0…{media['decoded_frames'] - 1}` 全覆盖，每帧一行。",
+        f"> 帧图：`{ALL_FRAME_DIR.as_posix()}/f%06d.jpg`（全帧）；关键帧另有原生 PNG。",
+        f"> source_sha256: `{source_hash}` · decoded_frames_N: `{media['decoded_frames']}` · manifest: `manifest.jsonl`",
+        "",
+        "| source_frame_index | frame_number1 | PTS | time_base | shot_id | scene_id | keyframe | jpeg_path | jpeg_sha256 | native_png_path | asset states/events | notes |",
+        "|---:|---:|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for row in frame_rows:
+        native = row.get("keyframe_path") or ""
+        index_lines.append("| " + " | ".join(md_cell(row.get(key)) for key in (
+            "source_frame_index", "frame_number1", "pts", "time_base", "shot_id", "scene_id",
+            "is_keyframe", "frame_path", "frame_sha256")) + f" | {md_cell(native)} | pending_measurement | |")
+    (out / "full-frame-index.md").write_text("\n".join(index_lines) + "\n", encoding="utf-8")
+
+    issue_lines = [
+        "# 问题清单（帧 + 像素 bbox，不切图）",
+        "",
+        "> 每个问题只写一行，指向**已存在**的帧文件与原生像素 bbox；禁止新建裁剪图、标注图、联系表作为证据。",
+        "> `bbox_px` 格式：`x,y,w,h`，原点左上，单位=原生像素；整帧问题写 `0,0,{w},{h}`。",
+        "> 校验：`python tools/frame_issue_ref.py --package <measurement-dir>`。",
+        "",
+        "| " + " | ".join(ISSUE_COLUMNS) + " |",
+        "|" + "|".join("---" for _ in ISSUE_COLUMNS) + "|",
+        "",
+        "## 允许的 severity / status",
+        "",
+        f"- severity: {', '.join(f'`{item}`' for item in SEVERITIES)}",
+        f"- status: {', '.join(f'`{item}`' for item in STATUSES)}",
+        "",
+        "## 写法示例（照抄格式，不要照抄内容）",
+        "",
+        "> 下面这行是示例，前面带 `>` 所以不参与校验；真正的问题写成不带 `>` 的表格行。",
+        ">",
+        f"> | I-001 | S01 | 0 | `{ALL_FRAME_DIR.as_posix()}/f000000.jpg` | 4200,300,600,900 | 右侧砖墙凹槽 | "
+        "major | 凹槽被做成外凸层板，原片为内凹暗槽 | 对比 f000000 与白模同一区域 | open |",
+        "",
+    ]
+    (out / "issues.md").write_text("\n".join(issue_lines), encoding="utf-8")
+
+
+def build_package(args: argparse.Namespace) -> int:
+    source = Path(args.video).expanduser().resolve()
+    shots_path = Path(args.shots).expanduser().resolve()
+    out = Path(args.out).expanduser().resolve()
+    if not source.is_file():
+        raise PackageError(f"source video does not exist: {source}")
+    if not shots_path.is_file():
+        raise PackageError(f"confirmed shot map does not exist: {shots_path}")
+    if out.exists():
+        raise PackageError(f"output path already exists; refusing to overwrite: {out}")
+    if not 70 <= args.jpeg_quality <= 100:
+        raise PackageError("--jpeg-quality must be within 70..100")
+    if args.jpeg_subsampling not in (0, 1, 2):
+        raise PackageError("--jpeg-subsampling must be 0 (4:4:4), 1 (4:2:2) or 2 (4:2:0)")
+
+    source_hash = sha256(source)
+    media, source_frames = probe_video(source, args.ffprobe)
+    shots = load_shots(shots_path, media["decoded_frames"])
+    keyframes = load_keyframes(args.keyframes, media["decoded_frames"])
+    media["jpeg_quality"] = args.jpeg_quality
+    media["jpeg_subsampling"] = args.jpeg_subsampling
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.mkdir()
+    success = False
+    try:
+        key_dir = out / KEYFRAME_DIR
+        all_dir = out / ALL_FRAME_DIR
+        key_dir.mkdir(parents=True)
+        all_dir.mkdir(parents=True)
+
+        manifest_path = out / "manifest.jsonl"
+        frame_rows: list[dict[str, Any]] = []
+        keyframe_index_set = {item["source_frame_index"] for item in keyframes}
+        shot_for: dict[int, dict[str, Any]] = {}
+        for shot in shots:
+            for index in range(shot["source_index0_start"], shot["source_index0_end"] + 1):
+                shot_for[index] = shot
+
+        with tempfile.TemporaryDirectory(prefix=".decode-", dir=out) as temp_name:
+            raw_dir = Path(temp_name)
+            pattern = raw_dir / "frame_%08d.png"
+            command = [args.ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source),
+                       "-map", "0:v:0", "-fps_mode", "passthrough", "-start_number", "0", str(pattern)]
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if result.returncode:
+                raise PackageError(result.stderr.strip()[-3000:] or f"ffmpeg failed with exit code {result.returncode}")
+            extracted = sorted(raw_dir.glob("frame_*.png"))
+            expected_n = media["decoded_frames"]
+            if len(extracted) != expected_n:
+                raise PackageError(f"extracted frame count {len(extracted)} != ffprobe decoded frame count {expected_n}")
+
+            projection = estimate_all_frames_bytes(extracted[0], args.jpeg_quality, args.jpeg_subsampling)
+            projected = projection * expected_n + len(keyframes) * extracted[0].stat().st_size
+            print(f"projected two-set size ≈ {human_mb(projected / 1024 / 1024)} "
+                  f"({expected_n} JPEG + {len(keyframes)} PNG, native raster)")
+
+            for source_index0, image in enumerate(extracted):
+                if image.name != f"frame_{source_index0:08d}.png":
+                    raise PackageError(f"non-contiguous extracted frames near source index {source_index0}")
+                width, height = png_dimensions(image)
+                if (width, height) != (media["width"], media["height"]):
+                    raise PackageError(f"frame {source_index0} raster {width}x{height} differs from "
+                                       f"source {media['width']}x{media['height']}")
+
+                native_relative = ""
+                if source_index0 in keyframe_index_set:
+                    native_relative = (KEYFRAME_DIR / f"f{source_index0:06d}.png").as_posix()
+                    shutil.move(str(image), out / native_relative)
+
+                jpeg_relative = (ALL_FRAME_DIR / f"f{source_index0:06d}.jpg").as_posix()
+                jpeg_target = out / jpeg_relative
+                encode_jpeg(image if image.exists() else out / native_relative,
+                            jpeg_target, args.jpeg_quality, args.jpeg_subsampling)
+
+                info = source_frames[source_index0]
+                shot = shot_for[source_index0]
+                frame_rows.append({
+                    "record_type": "frame",
+                    "source_frame_index": source_index0,
+                    "frame_number1": source_index0 + 1,
+                    "pts": info.get("best_effort_timestamp", info.get("pts")),
+                    "pts_time": info.get("best_effort_timestamp_time", info.get("pts_time")),
+                    "time_base": media.get("time_base"),
+                    "shot_id": shot["id"],
+                    "scene_id": shot.get("scene_id"),
+                    "is_keyframe": source_index0 in keyframe_index_set,
+                    "keyframe_path": native_relative or None,
+                    "frame_path": jpeg_relative,
+                    "frame_sha256": sha256(jpeg_target),
+                    "file_bytes": jpeg_target.stat().st_size,
+                    "width": width,
+                    "height": height,
+                    "asset_states": "pending_measurement",
+                })
+                if source_index0 % 100 == 0:
+                    print(f"  encoded {source_index0}/{expected_n}")
+
+        try:
+            version_result = subprocess.run([args.ffmpeg, "-version"], capture_output=True, text=True,
+                                            encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise PackageError(f"could not execute {args.ffmpeg}: {exc}") from None
+        ffmpeg_version = version_result.stdout.splitlines()[0] if version_result.stdout.splitlines() else "unknown"
+
+        total_bytes = sum(row["file_bytes"] for row in frame_rows)
+        total_bytes += sum((out / row["keyframe_path"]).stat().st_size for row in frame_rows if row["keyframe_path"])
+        package_row = {
+            "record_type": "package",
+            "protocol": PROTOCOL,
+            "source_path": str(source),
+            "source_sha256": source_hash,
+            "decoder": "ffmpeg/ffprobe",
+            "ffmpeg_version": ffmpeg_version,
+            **media,
+            "shot_map_sha256": sha256(shots_path),
+            "keyframe_count": len(keyframes),
+            "keyframe_format": "png",
+            "all_frames_format": "jpeg",
+            "all_frames_quality": args.jpeg_quality,
+            "all_frames_subsampling": args.jpeg_subsampling,
+            "raster_policy": "native source raster, no resize, no crop, no per-shot directory",
+            "extraction_mode": "ffmpeg -fps_mode passthrough; no frame-rate resampling",
+            "total_image_bytes": total_bytes,
+            "forbidden_outputs": ["overlays", "boards", "thumbs", "crops", "per-shot directories"],
+        }
+        with manifest_path.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(package_row, ensure_ascii=False) + "\n")
+            for row in frame_rows:
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+        write_markdown(out, source, source_hash, media, shots, keyframes, frame_rows, manifest_path)
+        verify_package(out, source, hashes=False, check_source=False)
+
+        print(f"PREPARED {len(frame_rows)} decoded frames across {len(shots)} shots")
+        print(f"keyframes={len(keyframes)} (PNG native)  all_frames={len(frame_rows)} (JPEG q{args.jpeg_quality})")
+        print(f"source_sha256={source_hash}")
+        print(f"keyframe_survey={out / 'keyframe-survey.md'}")
+        print(f"full_frame_index={out / 'full-frame-index.md'}")
+        print(f"issue_ledger={out / 'issues.md'}")
+        print(f"manifest={manifest_path}")
+        print(f"package_total={human_mb(total_bytes / 1024 / 1024)}")
+        success = True
+        return 0
+    finally:
+        if not success:
+            shutil.rmtree(out, ignore_errors=True)
+
+
+def parse_commitments(package: Path) -> dict[str, Any]:
+    manifest = package / "manifest.jsonl"
+    if not manifest.is_file():
+        raise PackageError(f"manifest missing: {manifest}")
+    package_row = None
+    rows = []
+    with manifest.open("r", encoding="utf-8") as stream:
+        for line in stream:
+            line = line.strip()
+            if not line:
+                continue
+            document = json.loads(line)
+            if document.get("record_type") == "package":
+                package_row = document
+            elif document.get("record_type") == "frame":
+                rows.append(document)
+    if package_row is None:
+        raise PackageError("manifest has no package record")
+    if not rows:
+        raise PackageError("manifest has no frame records")
+    return {"package": package_row, "frames": rows}
+
+
+def verify_package(package: Path, source: Path | None, hashes: bool, check_source: bool) -> int:
+    errors: list[str] = []
+    warnings: list[str] = []
+    commitments = parse_commitments(package)
+    package_row = commitments["package"]
+    rows = commitments["frames"]
+    n = package_row.get("decoded_frames")
+
+    if package_row.get("protocol") != PROTOCOL:
+        errors.append(f"protocol is {package_row.get('protocol')!r}, expected {PROTOCOL!r}")
+    if n and len(rows) != n:
+        errors.append(f"frame rows {len(rows)} != decoded_frames {n}")
+    indices = [row.get("source_frame_index") for row in rows]
+    if indices != list(range(len(rows))):
+        errors.append("frame rows are not contiguous from 0")
+    if package_row.get("keyframe_count") != sum(1 for row in rows if row.get("is_keyframe")):
+        errors.append("keyframe_count does not match is_keyframe flags")
+
+    for row in rows:
+        jpeg = package / row["frame_path"]
+        if not jpeg.is_file():
+            errors.append(f"missing all-frame file: {row['frame_path']}")
+            continue
+        if hashes and sha256(jpeg) != row.get("frame_sha256"):
+            errors.append(f"hash mismatch: {row['frame_path']}")
+        if row.get("keyframe_path"):
+            png = package / row["keyframe_path"]
+            if not png.is_file():
+                errors.append(f"missing keyframe file: {row['keyframe_path']}")
+
+    for relative in (KEYFRAME_DIR, ALL_FRAME_DIR):
+        directory = package / relative
+        if not directory.is_dir():
+            errors.append(f"missing frame set directory: {relative.as_posix()}")
+            continue
+        for path in directory.iterdir():
+            if not path.is_file():
+                errors.append(f"nested path inside a flat frame set: {path.relative_to(package).as_posix()}")
+                continue
+            match = FRAME_FILE.fullmatch(path.name)
+            if not match:
+                errors.append(f"unexpected file name in frame set: {path.name}")
+                continue
+            if int(match.group(1)) >= len(rows):
+                errors.append(f"frame index beyond decoded count: {path.name}")
+
+    allowed_images = {row["frame_path"] for row in rows}
+    allowed_images |= {row["keyframe_path"] for row in rows if row.get("keyframe_path")}
+    for path in package.rglob("*"):
+        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
+            relative = path.relative_to(package).as_posix()
+            if relative not in allowed_images:
+                errors.append(f"duplicate/derived image outside the two sets: {relative}")
+
+    for required in ("keyframe-survey.md", "full-frame-index.md", "issues.md"):
+        if not (package / required).is_file():
+            errors.append(f"missing Markdown deliverable: {required}")
+
+    index_path = package / "full-frame-index.md"
+    if index_path.is_file():
+        indexed = 0
+        for line in index_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                continue
+            cells = split_table_row(stripped)
+            if cells and cells[0].isdigit():
+                indexed += 1
+        if indexed != len(rows):
+            errors.append(f"full-frame-index.md indexes {indexed} rows, expected one per decoded frame ({len(rows)})")
+
+    if check_source:
+        if source is None or not source.is_file():
+            errors.append("source video missing; cannot verify source hash")
+        elif sha256(source) != package_row.get("source_sha256"):
+            errors.append("source SHA-256 does not match the locked manifest")
+
+    issue_result = validate_issues(package, strict=False)
+    errors.extend(issue_result["errors"])
+    warnings.extend(issue_result["warnings"])
+
+    for message in errors:
+        print(f"FAIL: {message}", file=sys.stderr)
+    for message in warnings:
+        print(f"WARN: {message}")
+    if errors:
+        print(f"VERIFY FAILED: {len(errors)} error(s)", file=sys.stderr)
+        return 1
+    total = sum(path.stat().st_size for path in package.rglob("*") if path.is_file())
+    print(f"VERIFY OK: {len(rows)} frames, {sum(1 for row in rows if row.get('is_keyframe'))} keyframes, "
+          f"2 flat sets, {human_mb(total / 1024 / 1024)} on disk")
+    return 0
+
+
+def split_table_row(line: str) -> list[str]:
+    text = line.strip()
+    if text.startswith("|"):
+        text = text[1:]
+    if text.endswith("|"):
+        text = text[:-1]
+    cells, buffer, escaped = [], [], False
+    for character in text:
+        if escaped:
+            buffer.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == "|":
+            cells.append("".join(buffer).strip())
+            buffer = []
+        else:
+            buffer.append(character)
+    cells.append("".join(buffer).strip())
+    return cells
+
+
+def validate_issues(package: Path, strict: bool = True) -> dict[str, Any]:
+    path = package / "issues.md"
+    errors: list[str] = []
+    warnings: list[str] = []
+    issues: list[dict[str, Any]] = []
+    if not path.is_file():
+        return {"errors": [f"issues.md missing: {path}"] if strict else [], "warnings": [],
+                "issues": [], "path": str(path)}
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = None
+    index_map: dict[str, int] = {}
+    in_fence = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        if not stripped.startswith("|"):
+            continue
+        cells = split_table_row(line)
+        if header is None:
+            lowered = [cell.lower() for cell in cells]
+            if "issue_id" in lowered:
+                header = cells
+                index_map = {name: lowered.index(name) for name in ISSUE_COLUMNS if name in lowered}
+            continue
+        if all(set(cell) <= {"-", ":", " "} for cell in cells if cell):
+            continue
+        if len(cells) < len(ISSUE_COLUMNS):
+            errors.append(f"issues.md row has {len(cells)} cells, expected {len(ISSUE_COLUMNS)}: {line.strip()[:90]}")
+            continue
+        try:
+            issue = {name: cells[position] for name, position in index_map.items()}
+        except IndexError:
+            errors.append(f"issues.md row truncated: {line.strip()[:90]}")
+            continue
+        issue_id = issue.get("issue_id", "")
+        if not issue_id or issue_id.startswith("I-XXX"):
+            continue
+        frame_text = issue.get("frame_path", "").strip().strip("`")
+        frame_index = issue.get("frame", "").strip()
+        bbox_text = issue.get("bbox_px", "").strip().strip("`")
+        severity = issue.get("severity", "").strip()
+        status = issue.get("status", "").strip()
+
+        if severity and severity not in SEVERITIES:
+            errors.append(f"{issue_id}: unexpected severity {severity!r}")
+        if status and status not in STATUSES:
+            errors.append(f"{issue_id}: unexpected status {status!r}")
+
+        target = package / frame_text
+        if not frame_text:
+            errors.append(f"{issue_id}: frame_path is empty")
+        elif not target.is_file():
+            errors.append(f"{issue_id}: frame_path does not exist: {frame_text}")
+        else:
+            match = FRAME_FILE.fullmatch(target.name)
+            if match and frame_index.isdigit() and int(match.group(1)) != int(frame_index):
+                errors.append(f"{issue_id}: frame={frame_index} disagrees with file name {target.name}")
+
+        if not bbox_text or bbox_text.lower() in ("none", "n/a"):
+            warnings.append(f"{issue_id}: bbox_px is empty; whole-frame claim should use 0,0,{package_row_width(package)},{package_row_height(package)}")
+        else:
+            try:
+                parts = [int(float(part)) for part in re.split(r"[,\s]+", bbox_text) if part]
+            except ValueError:
+                errors.append(f"{issue_id}: bbox_px is not numeric: {bbox_text!r}")
+                parts = []
+            if len(parts) != 4:
+                if parts:
+                    errors.append(f"{issue_id}: bbox_px needs 4 values (x,y,w,h), got {len(parts)}")
+            else:
+                x, y, width, height = parts
+                if width <= 0 or height <= 0:
+                    errors.append(f"{issue_id}: bbox width/height must be positive")
+                if x < 0 or y < 0:
+                    errors.append(f"{issue_id}: bbox origin must be non-negative")
+                if target.is_file():
+                    frame_w, frame_h = package_frame_size(package)
+                    if frame_w and (x + width > frame_w or y + height > frame_h):
+                        errors.append(f"{issue_id}: bbox exceeds frame {frame_w}x{frame_h}")
+        issues.append(issue)
+
+    ids = [issue.get("issue_id") for issue in issues]
+    duplicates = sorted({item for item in ids if ids.count(item) > 1})
+    if duplicates:
+        errors.append(f"duplicate issue_id: {', '.join(duplicates)}")
+
+    # A derived-image check: no evidence raster may be added next to issues.md.
+    for path_candidate in package.rglob("*"):
+        if path_candidate.is_file() and path_candidate.suffix.lower() in IMAGE_SUFFIXES:
+            relative = path_candidate.relative_to(package).as_posix()
+            if not relative.startswith((KEYFRAME_DIR.as_posix() + "/", ALL_FRAME_DIR.as_posix() + "/")):
+                errors.append(f"derived image outside the two frame sets: {relative}")
+
+    return {"errors": errors, "warnings": warnings, "issues": issues, "path": str(path)}
+
+
+def package_frame_size(package: Path) -> tuple[int, int]:
+    manifest = package / "manifest.jsonl"
+    try:
+        with manifest.open("r", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                document = json.loads(line)
+                if document.get("record_type") == "package":
+                    return int(document.get("width") or 0), int(document.get("height") or 0)
+    except (OSError, json.JSONDecodeError, ValueError):
+        return 0, 0
+    return 0, 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--video", help="source video path (required to build; optional to verify)")
+    parser.add_argument("--shots", help="confirmed shot ranges JSON; inclusive 0-based source indices")
+    parser.add_argument("--out", help="new output directory (build) or existing package (--verify)")
+    parser.add_argument("--keyframes", help="explicit keyframe indices: comma list, or JSON path with indices/reasons")
+    parser.add_argument("--jpeg-quality", type=int, default=95, help="all-frames JPEG quality (default 95)")
+    parser.add_argument("--jpeg-subsampling", type=int, default=0,
+                        help="all-frames JPEG chroma subsampling: 0=4:4:4 (default), 2=4:2:0")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--ffprobe", default="ffprobe")
+    parser.add_argument("--verify", action="store_true", help="verify an existing package instead of building one")
+    parser.add_argument("--verify-hashes", action="store_true", help="with --verify: re-hash every JPEG")
+    parser.add_argument("--check-source", action="store_true", help="with --verify: re-hash the source video")
+    args = parser.parse_args(argv)
+    try:
+        if args.verify:
+            if not args.out:
+                raise PackageError("--verify requires --out <measurement-dir>")
+            if args.check_source and not args.video:
+                raise PackageError("--check-source requires --video")
+            return verify_package(Path(args.out).expanduser().resolve(),
+                                  Path(args.video).expanduser().resolve() if args.video else None,
+                                  hashes=args.verify_hashes, check_source=args.check_source)
+        if not args.video or not args.shots or not args.out or not args.keyframes:
+            raise PackageError("build mode requires --video, --shots, --out and --keyframes")
+        return build_package(args)
+    except PackageError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

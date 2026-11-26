@@ -1,0 +1,621 @@
+{
+  "schema_version": "1.0.1",
+  "source": "corridor_3438x1440.mp4",
+  "sample_policy": "dense_must_appear",
+  "records": [
+    {
+      "asset_id": "PROP-GURNEY-001",
+      "shot": "S1",
+      "source_index0": 0,
+      "frame1": 1,
+      "t_sec": 0.0,
+      "corners_px": [
+        [
+          700,
+          700
+        ],
+        [
+          1600,
+          700
+        ],
+        [
+          1600,
+          1200
+        ],
+        [
+          700,
+          1200
+        ]
+      ],
+      "bbox_xywh_px": [
+        700,
+        700,
+        900,
+        500
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 1.4,
+      "area_px2": 450000,
+      "src": "sam2",
+      "flag": null
+    },
+    {
+      "asset_id": "PROP-GURNEY-001",
+      "shot": "S1",
+      "source_index0": 5,
+      "frame1": 6,
+      "t_sec": 0.2,
+      "corners_px": [
+        [
+          714,
+          698
+        ],
+        [
+          1602,
+          696
+        ],
+        [
+          1604,
+          1198
+        ],
+        [
+          706,
+          1202
+        ]
+      ],
+      "bbox_xywh_px": [
+        706,
+        696,
+        898,
+        506
+      ],
+      "vis": 0.97,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 1.9,
+      "area_px2": 449800,
+      "src": "cotracker",
+      "flag": null
+    },
+    {
+      "asset_id": "PROP-GURNEY-001",
+      "shot": "S1",
+      "source_index0": 10,
+      "frame1": 11,
+      "t_sec": 0.4,
+      "corners_px": [
+        [
+          726,
+          694
+        ],
+        [
+          1608,
+          692
+        ],
+        [
+          1610,
+          1194
+        ],
+        [
+          712,
+          1200
+        ]
+      ],
+      "bbox_xywh_px": [
+        712,
+        692,
+        898,
+        508
+      ],
+      "vis": 0.94,
+      "occlusion": "partial",
+      "occluders": [
+        "CHAR-CHARPROXY-001"
+      ],
+      "contact": "floor",
+      "residual_px": 2.4,
+      "area_px2": 450100,
+      "src": "cotracker",
+      "flag": null
+    },
+    {
+      "asset_id": "CHAR-CHARPROXY-001",
+      "shot": "S1",
+      "source_index0": 5,
+      "frame1": 6,
+      "t_sec": 0.2,
+      "corners_px": [
+        [
+          1480,
+          420
+        ],
+        [
+          1780,
+          420
+        ],
+        [
+          1780,
+          1320
+        ],
+        [
+          1480,
+          1320
+        ]
+      ],
+      "bbox_xywh_px": [
+        1480,
+        420,
+        300,
+        900
+      ],
+      "keypoints": [
+        {
+          "name": "head_top",
+          "xy": [
+            1620,
+            424
+          ],
+          "vis": 1.0
+        },
+        {
+          "name": "foot_left",
+          "xy": [
+            1560,
+            1316
+          ],
+          "vis": 1.0
+        },
+        {
+          "name": "foot_right",
+          "xy": [
+            1690,
+            1318
+          ],
+          "vis": 0.9
+        },
+        {
+          "name": "centre",
+          "xy": [
+            1622,
+            870
+          ],
+          "vis": 1.0
+        }
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 2.2,
+      "area_px2": 270000,
+      "src": "manual",
+      "flag": null
+    },
+    {
+      "asset_id": "CHAR-CHARPROXY-001",
+      "shot": "S1",
+      "source_index0": 29,
+      "frame1": 30,
+      "t_sec": 1.2,
+      "corners_px": [
+        [
+          1620,
+          400
+        ],
+        [
+          1900,
+          402
+        ],
+        [
+          1902,
+          1320
+        ],
+        [
+          1618,
+          1318
+        ]
+      ],
+      "bbox_xywh_px": [
+        1618,
+        400,
+        284,
+        920
+      ],
+      "keypoints": [
+        {
+          "name": "head_top",
+          "xy": [
+            1758,
+            404
+          ],
+          "vis": 1.0
+        },
+        {
+          "name": "foot_left",
+          "xy": [
+            1690,
+            1314
+          ],
+          "vis": 1.0
+        },
+        {
+          "name": "foot_right",
+          "xy": [
+            1836,
+            1316
+          ],
+          "vis": 0.8
+        }
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 2.0,
+      "area_px2": 261000,
+      "src": "sam2",
+      "flag": null
+    },
+    {
+      "asset_id": "ARCH-WALL-001",
+      "shot": "S1",
+      "source_index0": 0,
+      "frame1": 1,
+      "t_sec": 0.0,
+      "corners_px": [
+        [
+          0,
+          300
+        ],
+        [
+          1500,
+          300
+        ],
+        [
+          1500,
+          1200
+        ],
+        [
+          0,
+          1200
+        ]
+      ],
+      "bbox_xywh_px": [
+        0,
+        300,
+        1500,
+        900
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "wall",
+      "residual_px": 1.1,
+      "area_px2": 1350000,
+      "src": "manual",
+      "flag": null
+    },
+    {
+      "asset_id": "ARCH-WALL-001",
+      "shot": "S2",
+      "source_index0": 87,
+      "frame1": 88,
+      "t_sec": 3.5,
+      "corners_px": [
+        [
+          0,
+          240
+        ],
+        [
+          1900,
+          240
+        ],
+        [
+          1900,
+          1320
+        ],
+        [
+          0,
+          1320
+        ]
+      ],
+      "bbox_xywh_px": [
+        0,
+        240,
+        1900,
+        1080
+      ],
+      "vis": 0.88,
+      "occlusion": "partial",
+      "occluders": [
+        "OMIT-PED-001"
+      ],
+      "contact": "wall",
+      "residual_px": 2.7,
+      "area_px2": 2052000,
+      "src": "manual",
+      "flag": null
+    },
+    {
+      "asset_id": "ARCH-WALL-001",
+      "shot": "S4",
+      "source_index0": 249,
+      "frame1": 250,
+      "t_sec": 10.0,
+      "corners_px": [
+        [
+          0,
+          380
+        ],
+        [
+          1200,
+          380
+        ],
+        [
+          1200,
+          1240
+        ],
+        [
+          0,
+          1240
+        ]
+      ],
+      "bbox_xywh_px": [
+        0,
+        380,
+        1200,
+        860
+      ],
+      "vis": 0.7,
+      "occlusion": "partial",
+      "occluders": [
+        "PROP-GURNEY-001"
+      ],
+      "contact": "wall",
+      "residual_px": 4.6,
+      "area_px2": 1032000,
+      "src": "interp",
+      "flag": "swap_suspect"
+    },
+    {
+      "asset_id": "ARCH-DOORLEAF-001",
+      "shot": "S1",
+      "source_index0": 17,
+      "frame1": 18,
+      "t_sec": 0.7,
+      "corners_px": [
+        [
+          2010,
+          250
+        ],
+        [
+          2320,
+          250
+        ],
+        [
+          2320,
+          1010
+        ],
+        [
+          2010,
+          1010
+        ]
+      ],
+      "bbox_xywh_px": [
+        2010,
+        250,
+        310,
+        760
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 2.9,
+      "area_px2": 235600,
+      "src": "sam2",
+      "flag": null
+    },
+    {
+      "asset_id": "ARCH-DOORLEAF-001",
+      "shot": "S1",
+      "source_index0": 43,
+      "frame1": 44,
+      "t_sec": 1.7,
+      "corners_px": [
+        [
+          2380,
+          210
+        ],
+        [
+          2640,
+          212
+        ],
+        [
+          2642,
+          850
+        ],
+        [
+          2378,
+          848
+        ]
+      ],
+      "bbox_xywh_px": [
+        2378,
+        210,
+        264,
+        640
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 3.1,
+      "area_px2": 168960,
+      "src": "sam2",
+      "flag": null
+    },
+    {
+      "asset_id": "FIX-HANDRAIL-001",
+      "shot": "S3",
+      "source_index0": 119,
+      "frame1": 120,
+      "t_sec": 4.8,
+      "corners_px": [
+        [
+          120,
+          690
+        ],
+        [
+          1620,
+          686
+        ],
+        [
+          1622,
+          746
+        ],
+        [
+          122,
+          750
+        ]
+      ],
+      "bbox_xywh_px": [
+        120,
+        686,
+        1502,
+        64
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "wall",
+      "residual_px": 2.3,
+      "area_px2": 96128,
+      "src": "cotracker",
+      "flag": null
+    },
+    {
+      "asset_id": "FIX-HANDRAIL-001",
+      "shot": "S3",
+      "source_index0": 151,
+      "frame1": 152,
+      "t_sec": 6.1,
+      "corners_px": [
+        [
+          40,
+          668
+        ],
+        [
+          2140,
+          664
+        ],
+        [
+          2144,
+          728
+        ],
+        [
+          44,
+          732
+        ]
+      ],
+      "bbox_xywh_px": [
+        40,
+        664,
+        2104,
+        68
+      ],
+      "vis": 0.95,
+      "occlusion": "partial",
+      "occluders": [
+        "PROP-BIN-001"
+      ],
+      "contact": "wall",
+      "residual_px": 2.5,
+      "area_px2": 143072,
+      "src": "cotracker",
+      "flag": null
+    },
+    {
+      "asset_id": "PROP-BIN-001",
+      "shot": "S3",
+      "source_index0": 139,
+      "frame1": 140,
+      "t_sec": 5.6,
+      "corners_px": [
+        [
+          1550,
+          900
+        ],
+        [
+          1810,
+          902
+        ],
+        [
+          1812,
+          1240
+        ],
+        [
+          1552,
+          1238
+        ]
+      ],
+      "bbox_xywh_px": [
+        1550,
+        900,
+        262,
+        340
+      ],
+      "vis": 1.0,
+      "occlusion": "visible",
+      "occluders": [],
+      "contact": "floor",
+      "residual_px": 3.8,
+      "area_px2": 89080,
+      "src": "manual",
+      "flag": null
+    },
+    {
+      "asset_id": "ARCH-GLASSPART-001",
+      "shot": "S2",
+      "source_index0": 95,
+      "frame1": 96,
+      "t_sec": 3.8,
+      "corners_px": [
+        [
+          2600,
+          380
+        ],
+        [
+          3300,
+          382
+        ],
+        [
+          3302,
+          800
+        ],
+        [
+          2602,
+          798
+        ]
+      ],
+      "bbox_xywh_px": [
+        2600,
+        380,
+        702,
+        420
+      ],
+      "vis": 0.45,
+      "occlusion": "unknown",
+      "occluders": [],
+      "contact": "wall",
+      "residual_px": 12.0,
+      "area_px2": 294840,
+      "src": "manual",
+      "flag": "glare"
+    }
+  ]
+}

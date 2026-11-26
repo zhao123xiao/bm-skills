@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/bm/1.1/l3-bone-map.schema.json",
+  "title": "L3SemanticBoneMap",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "mapping_version", "rig_id", "l3_asset_sha256", "blender_version", "semantic_map"],
+  "properties": {
+    "protocol": {"const": "bm-l3-bone-map/1.0"},
+    "mapping_version": {"type": "string", "minLength": 1},
+    "rig_id": {"type": "string", "minLength": 1},
+    "l3_asset_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "blender_version": {"type": "string", "minLength": 1},
+    "rest_pose": {"enum": ["A", "T", "custom"]},
+    "semantic_map": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/target"}}
+  },
+  "$defs": {"target": {"type": "object", "additionalProperties": false, "required": ["target", "channel", "approved"], "properties": {"target": {"type": "string", "minLength": 1}, "channel": {"enum": ["fk_rotation", "ik_target", "ik_pole", "root_translation", "shape", "metadata"]}, "approved": {"type": "boolean"}, "notes": {"type": "string", "maxLength": 500}}}}
+}

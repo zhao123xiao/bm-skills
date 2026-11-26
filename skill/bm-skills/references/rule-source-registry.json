@@ -1,0 +1,968 @@
+{
+  "registry_version": "1.0.1",
+  "last_verified": "2026-11-18",
+  "primary_source_files": {
+    "白膜验收标准.pdf": "db278068b49e6b6e0001ae43dc6f0afb4623bcc4eba7bc8c55896bd1c92c2edc",
+    "参数验收标准.xlsx": "c6ee7d558032f928f590539e7d8846c5d7e1bafe3162e9e058efc101ecd04576",
+    "视频交付自检规范.docx": "9a5ed23a4c4608429936f9a5d25de1bf3d1fae4101b2ac23b1598154738b9f53",
+    "渲染与打包规范1020.docx": "27d729afb77139bbc5862c829d016fea0a6243dd8bb631b1c778185547fd31a7",
+    "镜头与空间匹配手册.docx": "1300653602e27f689b19433d27b44e1d9522267188e5c347ae850a97e21fb780"
+  },
+  "rules": [
+    {
+      "rule_id": "AS-01",
+      "title": "Four families, closed class enum, prefixed ids",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-01",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-02",
+      "title": "Include rule (what earns a record)",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-02",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-03",
+      "title": "Omit rule, and every omission is written down",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-03",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-04",
+      "title": "Budgets and mandatory coverage",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-04",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-05",
+      "title": "Dimensions are local-axis extents in metres",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-05",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-06",
+      "title": "Volume and surface area are mandatory and arithmetically consistent",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-06",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-07",
+      "title": "Pose convention: bottom-face centre, Z-up, yaw about +Z",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-07",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-08",
+      "title": "Method and reference anchor",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-08",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-09",
+      "title": "Uncertainty, confidence, and how they interact",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-09",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-10",
+      "title": "Evidence frames",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-10",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-11",
+      "title": "must_appear / must_not_appear",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-11",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-12",
+      "title": "Material, colour, LOD",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-12",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-13",
+      "title": "Identity and numbering",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-13",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-14",
+      "title": "Sampling density",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-14",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-15",
+      "title": "Pixel geometry per frame",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-15",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-16",
+      "title": "Visibility, occlusion, contact, residual",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-16",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-17",
+      "title": "SAM 2 is the mask source; prompts are box-first",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-17",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-18",
+      "title": "CoTracker3 carries identity, not metrology",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-18",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-19",
+      "title": "ID-swap detection and repair",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-19",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-20",
+      "title": "Planar area via homography, with its own error budget",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-20",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-21",
+      "title": "Box volume and its propagation",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-21",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-22",
+      "title": "Irregular props: depth or mesh, then voxels",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-22",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-23",
+      "title": "Ground grid (world space)",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-23",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-24",
+      "title": "25 px review overlay (screen space)",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-24",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-25",
+      "title": "Structural conformance",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-25",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-26",
+      "title": "CSV twin: 17 columns, fixed order",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-26",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-27",
+      "title": "Naming, versioning, manifest",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-27",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-28",
+      "title": "Proposed acceptance checks (not shipped as an automated runner)",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-28",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-29",
+      "title": "Manual spot checks: adaptive frames, positions derived from each shot",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-29",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "AS-30",
+      "title": "Bbox jitter, position tolerance, and marking unknowns",
+      "basis": "research_only",
+      "source": {
+        "kind": "internal_research_contract",
+        "file": "references/asset-survey-contract.md",
+        "locator": "AS-30",
+        "sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019"
+      },
+      "authoritative_status": "not_a_project_acceptance_rule",
+      "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    }
+  ],
+  "unmapped_primary_source_warning": "Primary source hashes establish identity only. Each extracted hard requirement must add exact page/section/cell locator and quote/paraphrase before being activated as a validator block.",
+  "spec_map_candidate_rules": [
+    {
+      "rule_id": "SPEC-A6-v2",
+      "clause_id": "A6 v2",
+      "requirement_summary": "白模几何允许 AI 生成，须可追溯；角色仍 L3",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A7",
+      "clause_id": "A7",
+      "requirement_summary": "一原片对应一白模，sample ID 统一",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A13",
+      "clause_id": "A13",
+      "requirement_summary": "横屏、单一完整事件、连续、无压缩噪声",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A14",
+      "clause_id": "A14",
+      "requirement_summary": "单人/双人/群戏、光影、题材、运镜、写实比例分布",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A1-D2",
+      "clause_id": "A1/D2",
+      "requirement_summary": "帧率存在且为整数、三方一致",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A1",
+      "clause_id": "A1",
+      "requirement_summary": "切镜时点与原片一致",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A9-A10",
+      "clause_id": "A9/A10",
+      "requirement_summary": "起始帧、结束帧、FPS、切镜点对齐",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A17",
+      "clause_id": "A17",
+      "requirement_summary": "七维度：切点、运镜类型、节奏、内容、视角、遮挡、其他元素",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A12",
+      "clause_id": "A12",
+      "requirement_summary": "物体该不该建",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A8",
+      "clause_id": "A8",
+      "requirement_summary": "几何可简化，空间关系不可简化",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A20",
+      "clause_id": "A20",
+      "requirement_summary": "前中后景、地面支撑、层次、边界清晰",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-E1-E3",
+      "clause_id": "E1/E3",
+      "requirement_summary": "六阶段顺序、回退规则",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-E8",
+      "clause_id": "E8",
+      "requirement_summary": "少键、Bezier、事件帧、逐键回放",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A11-A21",
+      "clause_id": "A11/A21",
+      "requirement_summary": "单 shot 内加减速、视角、遮挡、稳定",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-4",
+      "clause_id": "手册表 4",
+      "requirement_summary": "排查顺序：时间轴→相机→场景→质心→四肢→曲线→光照",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-F1",
+      "clause_id": "F1",
+      "requirement_summary": "只能 L3，禁用 L4/L5",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A18",
+      "clause_id": "A18",
+      "requirement_summary": "体态、比例、头身关系、肢体完整",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A19-A3",
+      "clause_id": "A19/A3",
+      "requirement_summary": "姿势、步态、手脚、朝向、站位、节奏一致",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A3-H",
+      "clause_id": "A3/H",
+      "requirement_summary": "后段不得静止；支撑脚不滑；可见部位不漂浮",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-E10",
+      "clause_id": "E10",
+      "requirement_summary": "角色不得中途创建",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A22",
+      "clause_id": "A22",
+      "requirement_summary": "头/视线、肩颈、躯干倾斜、重心、手指交互",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-G1-G3",
+      "clause_id": "G1/G3",
+      "requirement_summary": "四色固定 `#D63E3E / #2E6BD8 / #2F9E5A / #D9A013`，跨镜头一致",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-C3-C4",
+      "clause_id": "C3/C4",
+      "requirement_summary": "白模按 1080p（短边 ≥1080），逐条算",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-C1",
+      "clause_id": "C1",
+      "requirement_summary": "审核版对比片可 30%，打包前重渲",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-C2",
+      "clause_id": "C2",
+      "requirement_summary": "采样 16/8（灯光简单）",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A16-2026-11-18",
+      "clause_id": "A16（2026-11-18 用户修订）",
+      "requirement_summary": "上白模、下原片；原件保留不改写",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A15-B1-B4",
+      "clause_id": "A15/B1–B4",
+      "requirement_summary": "≥24 fps 整数、H.264、MP4、≥18 Mbps",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-B5-B6",
+      "clause_id": "B5/B6",
+      "requirement_summary": "AAC 立体声 ≥44.1k ≥320k、16/32 bit 非 24 bit",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-D8",
+      "clause_id": "D8",
+      "requirement_summary": "白模与对比都要有声音",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-D3-D4",
+      "clause_id": "D3/D4",
+      "requirement_summary": "原片与对比时长一致、白模与对比帧数统一",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-A5-A23",
+      "clause_id": "A5/A23",
+      "requirement_summary": "片尾最后一秒无黑帧",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-C5-D5-D6-D7",
+      "clause_id": "C5/D5/D6/D7",
+      "requirement_summary": "扁平、四件套、无 meta/备份/快捷方式、命名干净",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    },
+    {
+      "rule_id": "SPEC-D12",
+      "clause_id": "D12",
+      "requirement_summary": "两级自检",
+      "basis": "candidate_source_hard",
+      "source_candidates": [
+        "白膜验收标准.pdf",
+        "参数验收标准.xlsx",
+        "视频交付自检规范.docx",
+        "渲染与打包规范1020.docx",
+        "镜头与空间匹配手册.docx"
+      ],
+      "source_locator": null,
+      "source_quote_or_exact_paraphrase": null,
+      "verified": false,
+      "activation": "blocked_until_exact_locator_and_text_verified"
+    }
+  ],
+  "global_note": "Do not infer a rule hard status from this registry until verified=true with exact authoritative source file SHA, page/section/sheet-cell locator and exact quote/paraphrase. Main-source file hashes are identity only. No current original-source candidate rule is yet marked verified; therefore source_hard_requirement profile gates are intentionally blocked until exact original page/section/cell and quoted/paraphrased text are reviewed."
+}

@@ -1,0 +1,474 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/ai-frame-review/1.2/schema.json",
+  "title": "CandidateBoundFrameReview",
+  "description": "Per-gate full-frame visual review. Coverage/schema do not certify visual truth or user approval; tolerance and prediction outcomes are recorded separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "gate",
+    "reviewer",
+    "records",
+    "manifest_sha256"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "bm-ai-frame-review/1.2"
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "review_date",
+        "prompt_version"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "review_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "system_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "prompt_version": {
+          "type": "string",
+          "const": "bm-ai-frame-review/1.2"
+        }
+      },
+      "description": "Reviewer identity and prompt provenance; reviewers report findings but never assign user-only visual_pass."
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    },
+    "gate": {
+      "enum": [
+        "Q0_scene",
+        "Q1_character"
+      ]
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "categoryOutcome": {
+      "enum": [
+        "aligned",
+        "within_tolerance",
+        "predicted_continue",
+        "deviation",
+        "unknown",
+        "not_visible",
+        "not_in_scope"
+      ]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_index0",
+        "frame_number1",
+        "shot_id",
+        "comparison_sha256",
+        "status",
+        "confidence",
+        "issues"
+      ],
+      "properties": {
+        "source_index0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frame_number1": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "shot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "comparison_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "aligned",
+            "within_tolerance",
+            "predicted_continue",
+            "needs_repair",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unknown_reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "categories": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scene_camera",
+            "composition_scale",
+            "character_pose",
+            "action_timing",
+            "contact_occlusion",
+            "lighting_visibility",
+            "continuity_semantics"
+          ],
+          "properties": {
+            "scene_camera": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "composition_scale": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "character_pose": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "action_timing": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "contact_occlusion": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "lighting_visibility": {
+              "$ref": "#/$defs/categoryOutcome"
+            },
+            "continuity_semantics": {
+              "$ref": "#/$defs/categoryOutcome"
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "category",
+              "description",
+              "basis",
+              "confidence"
+            ],
+            "properties": {
+              "category": {
+                "enum": [
+                  "scene_camera",
+                  "composition_scale",
+                  "character_pose",
+                  "action_timing",
+                  "contact_occlusion",
+                  "lighting_visibility",
+                  "continuity_semantics"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence_frames": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "actor_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          }
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "reference_value",
+              "model_value",
+              "unit_or_basis"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "reference_value": {
+                "type": "number"
+              },
+              "model_value": {
+                "type": "number"
+              },
+              "unit_or_basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "relative_error_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "tolerance_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100
+              },
+              "method": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "evidence_frame_indices": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "actors": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "visibility",
+              "basis",
+              "categories"
+            ],
+            "properties": {
+              "visibility": {
+                "enum": [
+                  "visible",
+                  "partial",
+                  "occluded",
+                  "out_of_frame",
+                  "uncertain"
+                ]
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "categories": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "character_pose",
+                  "action_timing",
+                  "contact_occlusion"
+                ],
+                "properties": {
+                  "character_pose": {
+                    "$ref": "#/$defs/categoryOutcome"
+                  },
+                  "action_timing": {
+                    "$ref": "#/$defs/categoryOutcome"
+                  },
+                  "contact_occlusion": {
+                    "$ref": "#/$defs/categoryOutcome"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issue_id",
+        "category",
+        "severity",
+        "description",
+        "evidence",
+        "observation_id"
+      ],
+      "properties": {
+        "issue_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]{1,31}$"
+        },
+        "category": {
+          "enum": [
+            "scene_camera",
+            "composition_scale",
+            "character_pose",
+            "action_timing",
+            "contact_occlusion",
+            "lighting_visibility",
+            "continuity_semantics"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "measurement": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "panel"
+          ],
+          "properties": {
+            "panel": {
+              "enum": [
+                "source",
+                "whitebox",
+                "both"
+              ]
+            },
+            "bbox_norm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "description": "Optional normalized [x1,y1,x2,y2] within the selected panel."
+            },
+            "bbox_panel": {
+              "enum": [
+                "source",
+                "whitebox"
+              ],
+              "description": "Required when panel=both and bbox_norm is provided; identifies which half the normalized box uses."
+            }
+          }
+        },
+        "actor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "observation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "const": "Q1_character"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "records": {
+            "items": {
+              "required": [
+                "actors"
+              ],
+              "not": {
+                "required": [
+                  "categories"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "records": {
+            "items": {
+              "required": [
+                "categories"
+              ],
+              "not": {
+                "required": [
+                  "actors"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

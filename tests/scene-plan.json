@@ -1,0 +1,10 @@
+{
+  "objects": [
+    {
+      "name": "WB_Test_Wall",
+      "shape": "CUBE",
+      "location": [0, 2, 2],
+      "scale": [3, 0.2, 2]
+    }
+  ]
+}
