@@ -4,10 +4,10 @@
 
 ## 运行前：安装工作流依赖
 
-包内 `verify_install.py`、`review_journal.py` 和台账自检使用 Python 标准库。其他审核/媒体工具按需使用 Pillow 与 jsonschema。使用 Python 3.10 或更新版本安装：
+包内 `verify_install.py`、`review_journal.py` 和台账自检使用 Python 标准库。其他审核/媒体工具按需使用 Pillow 与 jsonschema；`prepare_measurement_package.py` 需要 Pillow（JPEG 编码），`light_probe.py` 需要 numpy，`scene_constraints.py` 需要 numpy + opencv-python。使用 Python 3.10 或更新版本安装：
 
 ```powershell
-py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18"
+py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18" numpy opencv-python
 ```
 
 ## 三步核验

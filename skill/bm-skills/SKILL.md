@@ -154,7 +154,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 ### 步骤 5.5｜Q0/Q1 全解码帧审核
 
-同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
+同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：审核完成即删除，不当作交付或长期证据（存储规则见 `references/frame-package.md` §7）。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
 
 状态为 `aligned / within_tolerance / predicted_continue / needs_repair / unknown`。确认超差问题交给对应制作 Agent 修复；同帧可以同时有待修项和未知项。每轮先重看受影响帧段和邻帧，最终 pass 前对该门重新覆盖全部解码帧。5% 是场景测量目标，不是角色动作的统一百分比。被遮挡或低置信度细节有依据地预测可继续并披露；`unknown` 无法判断时不得伪装通过。审核 Agent 不制作、不修复，不替用户声明最终 `visual_pass`。
 
