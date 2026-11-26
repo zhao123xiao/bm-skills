@@ -1,5 +1,15 @@
 # bm-skills 变更记录
 
+## 2.0.2 — 2026-11-26（prune 证据完整性）
+
+审计在 2.0.1 上复现出一条证据完整性问题：正式 Q0 的 `validate --require-pass` 对 `needs_repair` 返回 3，但 `prune` 内部固定用 `require_pass=False`，仍返回 0 并删除三套原生 PNG（复现用 3 帧 → 9 张）；删完后把 `reviews.json` 改成 `aligned`，`validate --require-pass` 返回 0。回执只绑定 `manifest_sha256`，不绑定判词与验证结论。
+
+- **prune 默认严格**：先跑 `validate` 并读取验证报告（`verdict` / `formal_eligibility` / `hard_block`）。只有正式资格 `eligible` 才删除证据；被阻断的审核返回 3 并**保留全部 PNG**。
+- **`--allow-blocked`**：仅用于显式归档阻断/历史轮次。回执记 `allowed_blocked=true` 与当时的 `require_pass_exit=3`，之后任何 `validate --require-pass` 都不返回 0。
+- **回执绑定判词**：`prune-receipt.json` 新增 `reviews_sha256` 与 `validation{...}`；删证据后 reviews 字节一旦变化（哪怕只把 `needs_repair` 改 `aligned`），`validate` 以 exit 2 拒绝正式回读，提示重建原生证据或开新一轮复审。
+- **现场记录**：`prune-validation-report.json` 保留"删证据时看到的结论"。
+- 新增 `tests/test_review_prune.py`：阻断拒绝且零删除、哈希绑定与换判词拒绝、`--allow-blocked` 永不放行。
+
 ## 2.0.1 — 2026-11-26（审计复现后的回归修复）
 
 2.0.0 发布后独立审计提出 8 条问题，全部复现并修复（安装回执在项目 `_install/receipt-2.0.1.md`，不随包发行）：

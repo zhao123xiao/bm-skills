@@ -7,7 +7,7 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 你是**制作代理**。用户已授权你完成拆镜、场景、相机、L3 动作、渲染与技术检查，不需要逐阶段等待确认；但**最终逐镜视觉审核只能由用户做出**，你不得代签"视觉合格"。
 
-> 版本 **2.0.1**（2026-11-26）。拆帧为**两点集**（关键帧原生 PNG + 全帧 JPEG q95），问题写 `issues.md` 的「帧路径 + 像素 bbox」，不生成切片/标注/联系表；渲染一镜一套交付尺寸 + 对比片 mp4。2.0.1 修审计 8 条：关键帧 PNG 纳入哈希、问题清单路径/枚举/整数 bbox 硬校验、`--verify-deep` 区分"包校验"与"M0 就绪"、审核峰值预检与 `prune`、整镜灯光批量、审核模板两点集。动因：2.0.0 之前 1.6.1 在一个 472 帧项目上占用 16.08 GB。动作和光影返修仍按可见证据分工：先分辨遮挡、姿态与受光，再改一个变量。各版实测与修订见 `CHANGELOG.md`。
+> 版本 **2.0.2**（2026-11-26）。拆帧为**两点集**（关键帧原生 PNG + 全帧 JPEG q95），问题写 `issues.md` 的「帧路径 + 像素 bbox」，不生成切片/标注/联系表；渲染一镜一套交付尺寸 + 对比片 mp4。2.0.1 修审计 8 条（关键帧哈希、问题清单边界、`--verify-deep`、审核峰值与 prune、整镜灯光批量、审核模板）；2.0.2 修 prune 证据完整性（阻断轮次不删证据、回执绑定 reviews 哈希与验证结论、删后换判词拒绝回读）。动因：1.6.1 在一个 472 帧项目上占用 16.08 GB。动作和光影返修仍按可见证据分工：先分辨遮挡、姿态与受光，再改一个变量。各版实测与修订见 `CHANGELOG.md`。
 
 **动作与光影返修入口**：人物举手、转身、持物先查可见剪影与邻帧节拍（`references/staging-action.md`）；灯位、投影和半影先找同一接收面（`references/lighting.md`）；短时明灭先排查曝光、遮挡、局部光和渲染闪烁（`references/dynamic-light-events.md`）。像“手臂不见”这类跨组问题先按 `templates/repair-card.md` 的归因顺序检查，只派一个主责。关联已有逐帧观察可用 `tools/repair_brief.py` 汇总，不能据此改变 Q0/Q1 的原结论。返修后由独立审核 Agent 按 `templates/repair-card.md` 的“实片前后对照”先盲判再解盲，不由制作方选胜者。
 
@@ -154,7 +154,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 ### 步骤 5.5｜Q0/Q1 全解码帧审核
 
-同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：`prepare` 会在原生栅格写三套 PNG（source/whitebox/拼接），峰值 ≈ `N×W×H×0.25×3`，工具会打印 `PEAK ESTIMATE` 并在空间不足时拒绝（`--max-peak-gb` 可设硬上限）；`validate` 通过后跑 `frame_review.py prune --manifest … --reviews …` 删除三套 PNG 并留 `prune-receipt.json`（存储规则见 `references/frame-package.md` §7）。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
+同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：`prepare` 会在原生栅格写三套 PNG（source/whitebox/拼接），峰值 ≈ `N×W×H×0.25×3`，工具会打印 `PEAK ESTIMATE` 并在空间不足时拒绝（`--max-peak-gb` 可设硬上限）；`validate` 通过后跑 `frame_review.py prune --manifest … --reviews …` 删除三套 PNG。**prune 只接受正式资格 `eligible` 的审核**，被阻断的轮次默认保留证据（`--allow-blocked` 仅用于显式归档且回执永不放行）；回执同时绑定 manifest 与 reviews 的哈希，删证据后改判词会被拒绝回读。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
 
 状态为 `aligned / within_tolerance / predicted_continue / needs_repair / unknown`。确认超差问题交给对应制作 Agent 修复；同帧可以同时有待修项和未知项。每轮先重看受影响帧段和邻帧，最终 pass 前对该门重新覆盖全部解码帧。5% 是场景测量目标，不是角色动作的统一百分比。被遮挡或低置信度细节有依据地预测可继续并披露；`unknown` 无法判断时不得伪装通过。审核 Agent 不制作、不修复，不替用户声明最终 `visual_pass`。
 

@@ -151,7 +151,9 @@ peak ≈ N × W × H × 0.25 × 3
   ```bash
   python tools/frame_review.py prune --manifest <run>/manifest.json --reviews <run>/reviews.json
   ```
-  它会**先重新验证**，通过后删除三套 PNG，并写 `prune-receipt.json`（绑定 manifest 的 SHA-256）。之后再次 `validate` 会跳过像素面板校验并打印告警——因为原生证据已被有意删除，comparison 的哈希仍留在 manifest 里。
+  它先重新验证；默认**只接受正式资格为 `eligible` 的审核**。审核被阻断（`needs_repair`/`unknown`/未绑定）时 `prune` 返回 3 并**保留全部证据**；确需归档阻断轮次时才加 `--allow-blocked`，回执会记 `allowed_blocked=true`，之后正式回读永远不返回 0。
+- 回执 `prune-receipt.json` 同时绑定 **`manifest_sha256` + `reviews_sha256` + 当时的 verdict / formal_eligibility / hard_block**。删除后再改判词（哪怕只是把 `needs_repair` 改成 `aligned`），`validate` 会因 reviews 字节哈希不符而**拒绝回读（exit 2）**，要求重建原生证据或开一轮新复审。
+- 回执也留在 `prune-validation-report.json`，作为"删证据时看到的是什么结论"的现场记录。
 - 不要把 `prepare` 产物当交付物或长期证据；审核结论是 `reviews.json`，不是那几套 PNG。
 
 ## 8. 从 v1 迁移

@@ -370,20 +370,41 @@ python tools/frame_review.py validate --manifest manifest.json --reviews reviews
 
 
 def prune(args) -> int:
-    """Delete the three native PNG sets only after a passing validation, and keep a receipt."""
+    """Delete the three native PNG sets only after a validation that recorded the verdict.
+
+    The receipt binds the manifest *and* the reviewed bytes, so a later verdict swap cannot
+    be replayed against deleted evidence. A review that is not formally eligible is kept by
+    default; --allow-blocked archives it explicitly and flags the receipt.
+    """
     manifest_path = Path(args.manifest).resolve()
     reviews_path = Path(args.reviews).resolve()
-    guard = argparse.Namespace(manifest=str(manifest_path), reviews=str(reviews_path),
-                               require_pass=False, report=None, evidence_dir=None)
-    status = validate(guard)
-    if status != 0:
-        print("ERROR: validation did not pass; refusing to prune review evidence", file=sys.stderr)
-        return status
     root = manifest_path.parent
-    receipt = root / "prune-receipt.json"
-    if receipt.exists():
+    receipt_path = root / "prune-receipt.json"
+    if receipt_path.exists():
         print("nothing to prune: prune-receipt.json already present")
         return 0
+    report_path = root / "prune-validation-report.json"
+    if report_path.exists():
+        report_path.unlink()
+    guard = argparse.Namespace(manifest=str(manifest_path), reviews=str(reviews_path),
+                               require_pass=False, report=str(report_path), evidence_dir=None)
+    status = validate(guard)
+    if status != 0:
+        print("ERROR: validation failed; refusing to prune review evidence", file=sys.stderr)
+        return status
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ReviewError(f"could not read the validation report for prune: {exc}") from None
+
+    eligibility = report.get("formal_eligibility")
+    allowed_blocked = bool(getattr(args, "allow_blocked", False))
+    if eligibility != "eligible" and not allowed_blocked:
+        print(f"REFUSED: review is not formally eligible "
+              f"({report.get('formal_ineligible_reason') or eligibility}); native evidence kept. "
+              f"Pass --allow-blocked only if you intend to archive a blocked run.", file=sys.stderr)
+        return 3
+
     removed = []
     total_files = 0
     total_bytes = 0
@@ -401,15 +422,29 @@ def prune(args) -> int:
         "protocol": "bm-review-prune/1",
         "manifest": manifest_path.name,
         "manifest_sha256": sha256(manifest_path),
+        "reviews": reviews_path.name,
+        "reviews_sha256": report.get("reviews_sha256") or sha256(reviews_path),
+        "validation": {
+            "record_validation": report.get("record_validation"),
+            "verdict": report.get("verdict"),
+            "formal_eligibility": eligibility,
+            "formal_ineligible_reason": report.get("formal_ineligible_reason"),
+            "hard_block": report.get("hard_block"),
+            "require_pass_exit": 0 if eligibility == "eligible" else 3,
+        },
+        "allowed_blocked": allowed_blocked,
         "pruned_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "removed": removed,
         "total_files": total_files,
         "total_bytes": total_bytes,
-        "note": "native pixel evidence removed after a passing validation; comparison hashes stay in the manifest; "
-                "later validate runs skip the panel check because this receipt matches the manifest",
+        "note": "native pixel evidence removed after the recorded validation; the receipt binds both the "
+                "manifest and reviews bytes. Any later change to reviews.json is rejected on readback.",
     }
-    receipt.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"PRUNED {total_files} files / {total_bytes / 1024 ** 3:.2f} GB; receipt {receipt}")
+    receipt_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"PRUNED {total_files} files / {total_bytes / 1024 ** 3:.2f} GB; "
+          f"eligibility={eligibility} allowed_blocked={allowed_blocked}; receipt {receipt_path}")
+    if allowed_blocked and eligibility != "eligible":
+        print("WARN: this prune archived a blocked/historical review; readback will stay non-passing.", file=sys.stderr)
     return 0
 
 
@@ -421,16 +456,28 @@ def validate(args) -> int:
         if not isinstance(manifest, dict) or not isinstance(raw, dict):
             raise ValueError("manifest and reviews must be JSON objects")
         pruned = False
+        receipt_blocked = False
         receipt_path = manifest_path.parent / "prune-receipt.json"
         if receipt_path.is_file():
             try:
                 receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-                pruned = receipt.get("manifest_sha256") == sha256(manifest_path)
+                if receipt.get("manifest_sha256") == sha256(manifest_path):
+                    current_reviews = sha256(Path(args.reviews))
+                    bound_reviews = receipt.get("reviews_sha256")
+                    if bound_reviews and bound_reviews != current_reviews:
+                        print("ERROR: reviews.json changed after the native evidence was pruned "
+                              f"(receipt binds {bound_reviews[:12]}…, current {current_reviews[:12]}…). "
+                              "Formal readback refused: rebuild native evidence with frame_review.py prepare, "
+                              "or open a new review round.", file=sys.stderr)
+                        return 2
+                    pruned = True
+                    receipt_blocked = bool(receipt.get("allowed_blocked")) or \
+                        (receipt.get("validation") or {}).get("formal_eligibility") != "eligible"
             except (OSError, UnicodeError, json.JSONDecodeError, TypeError):
                 pruned = False
             if pruned:
-                print("WARN: native frame evidence was pruned after a successful validation; "
-                      "pixel-level panel check is skipped (receipt matches this manifest)",
+                print("WARN: native frame evidence was pruned under the bound review; "
+                      "pixel-level panel check is skipped (receipt matches manifest and reviews)",
                       file=sys.stderr)
         reviewer = raw["reviewer"]
         records = raw["records"]
@@ -814,7 +861,7 @@ def validate(args) -> int:
     out = Path(args.report) if args.report else Path(args.reviews).with_name("validation-report.json")
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False))
-    return 3 if getattr(args, "require_pass", False) and formal_eligibility != "eligible" else 0
+    return 3 if getattr(args, "require_pass", False) and (formal_eligibility != "eligible" or receipt_blocked) else 0
 
 
 def main(argv=None) -> int:
@@ -845,6 +892,8 @@ def main(argv=None) -> int:
     pr = sub.add_parser("prune", help="after a passing validation, delete the three native PNG sets and keep a receipt")
     pr.add_argument("--manifest", required=True)
     pr.add_argument("--reviews", required=True, help="must pass validate before anything is deleted")
+    pr.add_argument("--allow-blocked", action="store_true",
+                    help="archive a blocked/historical review explicitly; the receipt stays non-passing")
     pr.set_defaults(func=prune)
     v = sub.add_parser("validate", help="validate complete AI reviews without scoring their visual truth")
     v.add_argument("--manifest", required=True)
