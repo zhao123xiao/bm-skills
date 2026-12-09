@@ -16,9 +16,9 @@
 | shot_id | first_index0 / PTS | last_index0 / PTS | cut evidence | scene_id | camera/parallax | continuity links | unresolved |
 |---|---|---|---|---|---|---|---|
 
-## 2. 全片资产表
-| asset_id | name/class | shot_ids | first/last visible | visible/occluded frames | shape hypothesis | relative dimensions/position | state observed/estimated/inferred | confidence | build decision |
-|---|---|---|---|---|---|---|---|---|---|
+## 2. 全片资产索引（同库关键帧 JSON 按 `asset_id` 自动生成；只读）
+| asset_id | class_id | 关联镜头与已观察帧 | 参数名 → 关键帧文档及观测位置 | 未知项 / 身份待核 |
+|---|---|---|---|---|
 
 ## 3. 关键帧选择索引
 | keyframe_id | shot_id | source_frame_index | PTS/time_base | selection reason | measurements enabled |
@@ -26,19 +26,35 @@
 
 ## 4. Shot <shot_id>
 
+### 本镜运镜记录（决策登记册 §3.12；每镜只填一次）
+- `camera_motion_ref`（本镜记录的唯一引用）/ `shot_id` / 源片与 manifest SHA-256：
+- `source_index0` 首末（含端点）/ PTS 首末 / `time_base` / 应核帧数：
+- `coverage_status`: `not_started`；已核不同帧区间与数目 / 未核区间 / 已核但不可判区间及原因：
+- 质量复核：本地跟踪使用的固定背景及轨迹引用 / 异常帧段和原因 / Agent 实看原帧及邻帧范围 / 交叉参照、是否扩大复核及结论（未复核或仍 `unknown` 须明示）：
+- 分段记录：起止源帧与 PTS、固定参照、画面运动方向/转折/停顿/速度及证据；物理解释、参数/单位、依据或 `unknown`：
+
+### 本镜光线时序（决策登记册 §6.12；与单帧空间测量分开）
+- 本镜源帧及 PTS 范围 / 工具已查、未查区间 / 接收面身份、跟踪依据及不可比区间与原因：
+- 候选事件起止帧与 PTS / 同一接收面的观测变化 / Agent 复看的前、中、后帧 / 归因及依据或 `unknown`：
+
+### 本镜动态资产（如有；决策登记册 §2.15）
+- `asset_id` / `class_id` / 可动部件与固定参照 / 来源关键帧及状态：
+- 事件起止帧与 PTS/time_base（确切或区间） / 可见方向、停顿、转折与遮挡变化 / Agent 实看证据：
+- 已核、未核及不可判区间 / 与运镜能否区分 / 可验证参数及单位或 `unknown`：
+
 ### Keyframe <keyframe_id> — source index <n>, PTS <value>
 - keyframe raster: `frames/keyframes/f<n>.png`（原生 PNG，**测量基准**；禁止用缩略图）
 - full frame cross-ref: `frames/all-frames/f<n>.jpg`
 - view/scene purpose:
-- camera model/motion hypothesis:
+- `camera_motion_ref`（关键帧 JSON 同字段，引用本镜记录）；本帧仅记与之对应的可见证据：
 - 消失点/地平线/垂线证据（线段端点像素坐标 + 线角，不用"看着像"）:
-- asset observations:
+- asset observations（若为可动部件，记本帧状态并引用本镜相应事件）：
 
-| asset_id | visibility | bbox_px (x,y,w,h 原生像素) | contour/corners | projected width×height/area (px) | shape/ratio estimate | relative position/distance | method/evidence | confidence/state |
+| asset_id / class_id | visibility | bbox_px (x,y,w,h 原生像素) | contour/corners | projected width×height/area (px) | shape/ratio estimate | relative position/distance | method/evidence | confidence/state |
 |---|---|---|---|---|---|---|---|
 
 - occlusion order and boundary:
-- light direction / shadow direction, contour, extent, hardness:
+- 本帧光线空间分布：亮区、暗区、接收面、阴影方向/轮廓/范围/硬度；关联本镜时序事件（如有）：
 - measurements/estimates:
 
 | metric | reference value/interval | unit or relative basis | method | model comparison | relative error % | 5% target applies? | confidence |

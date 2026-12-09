@@ -1,0 +1,21 @@
+{
+  "_comment": "Copy to %USERPROFILE%/.bm-skills/wb-env.json. Use the shared HTTPS host; store a per-user bearer token separately in the named token file. Never put tokens in this JSON, a task ZIP, a Blender file or GitHub.",
+  "weknora_base": "https://kb.zhaoxiaoxiao.cloud",
+  "tenant_id": "10001",
+  "weknora_token_file": "~/.xiaoxiao/weknora-token",
+  "embed_url": "http://127.0.0.1:3299/v1/embeddings",
+  "embed_token_file": "%LOCALAPPDATA%/WeKnoraOpenVINO/embedding-token.txt",
+  "embed_model_id": "REPLACE_AFTER_WEKNORA_PREFLIGHT",
+  "embed_model_name": "UNVERIFIED: inspect the actual local service and target KB first",
+  "embed_dim": 0,
+  "image_prompt": "Represent this image.",
+  "stub_name": "whitebox-label-stub",
+  "stub_port": 3301,
+  "stub_base_url_from_app": "http://host.docker.internal:{port}/v1",
+  "app_container": "weknora-app",
+  "db_container": "xiaoxiao-paradedb",
+  "db_name": "weknora",
+  "out_root": "D:/bm-skills/out-comfy/kb_ingest",
+  "upload_window": 4,
+  "stall_timeout_s": 900
+}

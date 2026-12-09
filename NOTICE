@@ -2,10 +2,7 @@ bm-skills — whitebox / blockout video production skill and tooling
 
 Copyright (c) 2026 zhao123xiao. All rights reserved.
 
-This repository is private and maintained for internal production and invited
-collaboration. No license is granted for redistribution, sublicensing, or
-commercial use outside the invited collaboration unless a separate written
-agreement says otherwise.
+This repository is publicly visible. Public visibility does not grant a license for redistribution, sublicensing, or commercial use. No such license is granted unless a separate written agreement says otherwise.
 
 Third-party components keep their own licenses; see the dependency manifests
 (pyproject.toml, mcp/, blender_addon/) and the references they cite. Research

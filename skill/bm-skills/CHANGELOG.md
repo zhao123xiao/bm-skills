@@ -1,4 +1,107 @@
+# Changelog
+
+## 2.6.0 — 2026-12-09
+
+- 固化近期用户决策快照：白模简化需保几何、摆位/朝向及原片受光/阴影；预测和增强图边界；拆件/可动部件计数；3060/主机/用户职责；交付和商业训练边界。
+- 将尺寸、形状比例与相对间距的可比较逐项误差明确为 `≤5%`，包含 `5.00%`；浮点比较仅容忍机器舍入噪声，禁止用宽松的 1e-6 百分点容差。
+- 新增 WeKnora HTTPS 域名 API 工具，支持显式 KB-scoped check/search/list/read/upload；限制远端 HTTPS，拒绝重定向，read 校验文档归属库。令牌只读本机安全文件，拒绝入库/Git。
+- 新增 Windows RTX 3060 自动检测入口和端侧自适配提示词，分离 `worker_mode` 与经用户明确授权的 `production_host_mode`，覆盖环境盘点、ComfyUI、本地 Qwen、全流程/Q0、L3、复开、交付和停止条件。
+- 新增误差边界和 WeKnora 域名安全单元测试。
+- **证据边界**：开放词汇 / SAM、模糊增强仍为隔离实验；未声称未知视频泛化、5% 实片通过、Q0/Q1、3060 真机动作、指定 L3 端到端或用户视觉签收。服务器 API 通过域名登录/库身份实测；远端只读/上传客户端仍按命令标明实际能力，不把它扩成远端本机 embedding/数据库能力。
+
 # bm-skills 变更记录
+
+## 2.5.3 — 2026-12-08（视频测绘查漏）
+
+- 基于正式 2.5.1 独立加入只读原片 YOLO 全帧入口和本地 Comfy 三节点图；区域冲突不拆成多件资产；原帧复核后只导出选帧草稿。分开帧包导出、库内初选、是否有测绘正文。
+- 包含可读性增强登记，不分发模型权重、不启用其他调研模型；不安装或放行 2.5.2 R3 渲染候选，不变更 Q0/Q1。
+
+## 2.5.1 — 2026-12-07（3060 动作观测任务包）
+
+- 定义主机 / 3060 / 独立审核三方职责，默认 ComfyUI 离线任务包，禁止把估测二维点或技术回包当作 3D 动作、Q1 或发布签收。
+- 新增 `tools/rtx3060/`、包内中文入门、两个图的 UI/API 形式和只读入站核验；技术短片与其源时刻随独立测试 ZIP，不灌入每套全局技能。
+
+## 2.5.0 — 2026-12-05（测绘清单驱动的隔离预演）
+
+- 把建模前编单设为必经步骤，收录 Blender 预演入口、验证器及构建器；区分全帧核对、源片 5%、Q0/Q1、真实动作和签收。
+- 新增跨片回归及负例，规定同库 JSON 回读、硬切半帧核对和上下分屏/音轨检查。未更改冻结生产节点或放行历史候选。
+
+- M0 测绘新增决策 §3.12：资产按关键帧测绘，运镜参数按同镜全帧核对。质量优先：本地工具逐帧跟踪固定背景，Agent 看原帧复核关键变化和低可信区间。镜头记录区分工具覆盖、Agent 实看、未核与不可判区间；不改变历史测绘结果，也不表示现有工具已验证运镜。
+- M0 光线测绘新增 §6.12：关键帧记录空间光影，同镜全帧跟踪接收面、复核时间变化。仅改规定；已有关键帧亮度读数不是全帧灯光时序证据。
+- M0 数据归属新增 §5.15：全帧与关键帧同库维护，全片资产索引从帧级 JSON 自动汇总；不新增资产参数库。本次只修改规范，不迁移历史数据。
+- M0 新增 §2.15：非人物动态资产关键帧记状态，全帧核对影响布局与遮挡的事件；不提前进行人物动捕。仅更新规定，历史资料未自动复核。
+
+## 2.4.1 — 2026-12-03（入库静默丢向量修复；相机解算统一 COLMAP）
+
+- **`tools/wb_kb_ingest.py` 修复"completed 但没有图像向量"**：WeKnora 的 `multimodal` 任务首次失败即归档、不重试，收尾时仍把文档标 `completed`，图像向量被静默丢掉（5 片 1512 帧里 6 帧，≈0.4%；根因是容器访问 `host.docker.internal` 偶发超时）。现在计划阶段除 SHA + 占位名外，还核对**是否有 2048 维 `image_vector`** 和**镜头号是否一致**；不满足判 `repair`（先删残缺文档、等进入 deleting、再重传）；验收后对仍缺向量的独立帧**自动重试最多 2 轮**，记录写进报告 `auto_retry`。WeKnora 自身配置（重试次数、占位服务地址）未改，待用户决定。
+- **相机解算统一用 COLMAP**（`references/decision-register.md` §12.6/12.7/12.7a/12.7b/12.A，§3.6 同步；用户决定 2026-12-03）：有视差镜头 `global_mapper` + `SIMPLE_PINHOLE`、隔 1 帧取 1 帧、实片先缩到宽 1920；**纯旋转镜头**用 COLMAP 同一份特征和两视图单应做确定性旋转求解，不进 `global_mapper`（后者在纯旋转上不可复现）；分流用"旋转拟合代价 + 焦距锐度"，灰区两法都跑交 Agent；静止/纯平移镜头焦距标 `unknown` + 区间，外部给定后固定。**废止**：Blender Tripod 作为纯旋转镜头的现行工具；MapAnything 弃用、不作初值；增量 `mapper` 不作默认。
+- **依据**：A 组合成真值 13 段（Blender 5.2.4，2.35:1 HFOV 21/31/60° × 横移/摇/推 + 16:9 + 纯横移对照）——COLMAP 有视差焦距误差 0.01–0.76%、旋转 ≤0.014°、轨迹 ≤0.06%；旋转求解纯摇焦距误差 ≤0.08%、旋转 ≤0.02°；MapAnything 焦距误差 140–300%。**阈值只有合成数据依据，实片未校准**（B/C 组按用户决定取消）。
+- **实测（关键帧两步式）**：5 片新视频全部跑通"演练提交 → 正式写库 → 缓存核对 → 备份 → `--add-keyframes` → 校验 → 查询"，关键帧 adam 20 / baishe 24 / bawang 31 / mobius 25 / tar10 13，全部 PNG 与全帧 JPEG 逐字节一致。
+- **已知问题（未修，见 `D:\3D-test\out-comfy\kb_ingest\问题清单-拆帧第一步多视频实测-20261203.md` #13–#37）**：`--verify-deep` 在测绘前必然 FAIL（#20）；提交工具强制首尾帧、不允许闪白/黑场替换（#30）；候选多时联系表缩得看不清（#31）；`pipeline_lock.py` 不在 skill 包里（#34）、锁已漂移待重生成（#35）；纯旋转求解尚在 tmp、待转正式工具 `wb_rotonly_solve.py`。
+
+## 2.4.0 — 2026-12-03（拆帧第一步：全帧向量入库 → 关键帧选取；测绘工具链锁定）
+
+> **版本说明**：同日另有一份 2.3.0（ComfyUI 候选执行通道，见下一节，曾单独装在一处安装目录）。两者内容不同，用户 2026-12-03 裁定本工作定为 **2.4.0**；2.4.0 包含 2.3.0 的全部内容，三处安装统一到 2.4.0。
+
+- **测绘工具链锁定**（`references/decision-register.md` §12，用户确认 2026-12-03）：每项测量只认一个工具/模型（SAM 3.1、MoGe-2、`scene_constraints`、COLMAP 4.2.1、`light_probe`、SDPose），备选模型不进锁、不并跑取平均。
+- **ComfyUI 通道更正**（`SKILL.md` §7.5、`references/comfyui-pipeline.md`）：节点包真实路径与节点数（18）；`WBKeyframes` 被拆帧第一步取代，不进生产。
+- **文档测试**：修掉 2.2.1 起就失败的 4 项（`ai-geometry-research` 链接日期、该文件未被 SKILL 引用、`knowledge-governance.md` 旧数值缺更正语境、对比片旧排列措辞），`test_skill_docs.py` 内容类 24 项通过。
+
+**动因**：用户明示（2026-12-02）——关键帧数量随视频长度变化、不能预先固定，应在全帧入库后由 Agent 结合向量选出；全帧只要向量 + 索引，关键帧才写描述；向量写进缓存，尽量减少 Agent 的图片识别与读取。本机实测基于《白膜-海上钢琴师-ET尹希乐-11》（3840×1632，230 帧，切点 110/190）。
+
+- **新增 `references/frame-vector-keyframe.md`**（现行默认，FV-01…FV-14）：固定 9 步顺序；一视频一库（库名 = 视频名，Qwen3-VL-Embedding-2B int8，2048 维）；全帧上传原图、描述固定为占位名 `<前缀>NNN`（本地 `whitebox-label-stub` 回显，0 token）；检索只用 `image_vector`；本地向量必须带同一 `image_prompt`；关键帧由 Agent 判定、每镜含首尾、>8 帧写理由 + `transition_frames`；`custom_metadata` 只写标量；测量只用关键帧原生 PNG；后续 Agent 先查向量缓存。
+- **新增工具**（`tools/`）：`wb_env.py`（本机环境与视频配置，未知键拒绝，令牌只记文件路径）、`wb_label_stub.py`、`wb_kb_ingest.py`（全帧入库，验收四项）、`wb_vec_cache.py`（`build/verify/refresh-index/info`）、`wb_vec_query.py`（以文搜帧、以帧搜帧、按镜头/只关键帧过滤、`--json`）、`wb_keyframe_candidates.py`（优先读缓存，附切点复核）、`wb_keyframe_commit.py`（回写后自动刷新缓存索引）；模板 `templates/wb-env.example.json`、`templates/wb-video.example.json`。
+- **`prepare_measurement_package.py` 两种新模式**：`--keyframes none`（只建全帧点集，`keyframe_status=pending_selection`，`--verify` 只给 WARN）；`--add-keyframes <清单>`（只填 `none` 包；先校验全帧哈希与源片 SHA、survey/index 未被编辑；只解码选定帧并逐帧证明与全帧 JPEG 同帧；写后全量校验，失败回滚；`issues.md` 不改写）。旧一步式用法不变，`--verify/--verify-hashes/--verify-deep` 照常通过。
+- **契约调整**：`frame-package.md` 新增 §1.1 正式例外（知识库全帧检索副本、本地向量缓存、选帧联系表）与 §4.1 两步式；"每镜 3–8 帧"改为按覆盖与几何信息增益定。`decision-register.md` §5 新增 5.10–5.14。`SKILL.md` §0 第 5 条、步骤 1.5、红线 13、§8 同步。
+- **实测基线**：全帧入库 ≈1.8 s/帧（230 帧 400 s，几乎全是图像向量计算）；入库验收 230/230、stub `unlabeled=0`、首中尾直调 cos 1.0；向量缓存 230×2048 建库 2 s、1.9 MB，`verify` 全量最小 cos 1.000000；查询 3 个文本 0.5 s；向量切点复核 Top-2 = 109→110（0.391）、189→190（0.212），与 SIFT 一致；关键帧 22 帧（S01 镜内最远帧距离 0.182 / S02 0.060 / S03 0.082）；两步式建包 40 s / 239 MB，补导 22 帧 4 s、22/22 重编码逐字节一致，与旧包重叠的 6 帧 PNG 字节相同。
+- **未改动**：两点集契约、5% 口径、Q0/Q1 由审核 Agent 判、`visual_pass` 只能由用户确认、L3 唯一来源。向量分数只用于排序和分流，不作测量依据。
+
+## 2.3.0 — 2026-12-02（ComfyUI 候选执行通道 + 不能接入清单）
+
+**动因**：本机把白模流程主干搬进 ComfyUI（`custom_nodes\whitebox3d`，17 个「3D白膜节点」），需要把这条通道写进 skill，明确"能跑什么/不能跑什么/证据与复现要求"，同时防止有人把节点成功当验收通过。
+
+**新增**：
+- `references/comfyui-pipeline.md`：候选通道说明（边界、17 节点清单、启用命令、锁版本与证据要求、已知坑）。
+- `SKILL.md` §7.5「ComfyUI 执行通道（候选，2.3 提案）」与 §8 参考文件条目。
+- 配套盘点与边界清单（工作区文档）：`bm-skills迁移盘点-ComfyUI-20261202.md`、`不能接入ComfyUI的模块清单-20261202.md`。
+
+**不改变**：任何验收原件、红线 1–15、Q0/Q1 职责、`visual_pass` 归属。节点输出一律视为机检证据（红线 8/15）。
+
+**实测**：整链 25 节点 104.7 s；相机+校验 9 节点 10.1 s；关键帧 230→14；COLMAP(CPU) 28 帧→16 registered / 647 points / 1.087 px。
+
+**已知坑**：`OUTPUT_NODE=True`（否则静默不执行）；字符串传路径不建序（需 IMAGE 依赖边）；`light_probe` compare 用 exit 1 表示判定不通过；Blender 5.x slotted action 无 `action.fcurves`。
+
+## 2.2.1 — 2026-11-30（七项裁决结案 + 知识库分段有效标志）
+
+**动因**：2.2.0 把约 90 条议题收敛成"唯一现行答案"，但仍留下 7 项需要人判断的未决项；同时知识库（WeKnora，64 库 / 1236 文档 / 63294 分段）里旧代内容与现行并存，仅靠"删"无法兼顾审计。
+
+- **7 项裁决全部结案**（`references/decision-register.md` §10，逐项含裁决与理由）：D-1 尺度参照**升为硬性前置**（1 m 网格 + 非人形标尺 + 必录 `camera_height_m`）；D-2 `previz-rules`/`grammar-rules` **不并入、判 C 类历史封存**（已逐词核查：夜戏/黑场/面部/动机光/曝光在 2.2.0 中均有覆盖；"多段镜头""白模光照"由 multicam-edit/lighting 承载；两者是自带"冲突/未取到/抓取清单"的调研原料）；D-3 Adapter **保持归档不移动**（`archive/l3-motion-adapter/` 已有 README + adapter-reference）；D-4 **不改历史 README**，以冻结盲审判词为准、勘误写进登记册 §4.14；D-5 四色**不升格**（G1/G3 仍 `blocked_until_exact_locator`，升格等于伪造条款出处），操作层按四色执行；D-6 `craft.md` 的 2.315 m **保留**（该段已明写"不得作为当前默认值"，删掉会失去追溯链）；D-7 多机位子目录由"合法例外"升为**正式例外**（须在报告登记子目录与体积）。
+- **知识库分段级有效标志**（`references/knowledge-governance.md` §7 新增）：`chunks` 增加 `validity ∈ {active, snapshot}`；快照必须同时满足三件事——`validity='snapshot'`、`is_enabled=false`、`metadata.validity_reason/source_version/superseded_by`，并把所属 `knowledges.enable_status` 置 `disabled`。明确三者边界：**`enable_status` 是唯一能确定影响检索的一层**；`validity` 保证可审计；`is_enabled` 是否被检索尊重**未验证前不得假设**。
+- 新增巡检 SQL 三条（现役/快照分布、disabled 文档却有 active 分段、同标题多代并存），第三项出现 `active_versions > 1` 判"存在多方案并存"，发版前必须处理。
+
+## 2.2.0 — 2026-11-30（反哺回路、D0 确定性门、接触代理、AI 几何通道）
+
+> 2.1.0 为**未发布草稿**（同日），其内容（决策登记册、知识库治理、7 处缺陷修复）全部并入本版，不单独发行。
+
+
+**动因**：反哺机制在 2.0.2 已有骨架（`measurement-failure-ledger-20261121.md` 的六段式 + `rule-source-registry.json` 的 30 条 + `selfcheck.py` 正反例），但存在三个空洞：① 台账按项目写，同一症状在第二个项目复发时无任何信号；② 30 条规则与 8 条失败互不连通，也无"规则是否仍有效"的状态；③ 六段式模板只在测绘域用过，场景/相机/动作/光影四个域没有同强度格式。同时，下一阶段要支持"文字/图片 → 白模几何"，而该类产物的两个固有属性（**没有真实尺度**、**不能保证同 seed 同输出**）在现有流程里没有任何位置被记录。
+
+**本版新增的全部是候选规则**（`authoritative_status = candidate_pending_user_approval`，`project_activation = requires_user_approval`），不覆盖任何验收原件。未获批准前，违反它们不构成红线。
+
+- **反哺回路统一**：新增 `references/failure-record.md`（六段 + `domain`/`signature_key`/`linked_rules`/`status`/`recurrence`）、`templates/failure-record.md`（填空模板）、`references/signature-index.json`（用现有 8 条台账记录建立初始索引，条目 `link_status` 全为 `unlinked`，不推测规则映射）。明确三件事：`signature_key` 必须稳定且不复用；索引只做指针不复制证据；**代理不得自行把 `candidate` 升为 `project_acceptance_rule`**（FR-13）。
+- **规则生命周期**：registry 升到 `1.1.0`，追加 17 条候选规则（`D-01…D-03`、`CP-01…CP-02`、`AG-01…AG-12`），各带 `source.file` + `locator` + `sha256`；新增 `status`（active/dormant/retired）与退役判据（FR-07/FR-08/FR-09）。既有 30 条**未改写**，`lifecycle_note` 说明其有效性仍以 `authoritative_status` 与 `project_activation` 为准。
+- **D0 确定性门**：新增 `references/determinism-gate.md` + `tools/render_determinism_check.py` + `SKILL.md` 步骤 5.4。只查三类帧（每镜首/尾/事件帧），`--max-diff` 默认 0，放宽须 `--allow-relaxed` 且上限 1。**D0 通过只证明可复现，不证明正确**（D0-07，对应红线 8）。
+- **接触代理与 lift 双通道**：新增 `references/contact-proxy-and-lift.md` + `SKILL.md` 步骤 4 挂钩。把红线 7 的"支撑脚滑移"钉到 13 个固定 `WB_CONTACT_*` 标记上，`root_xz` 与 `lift` 拆成两条通道，给出接地/滑移/腾空三条可机检断言。**不新增任何容差**，仍用 `contact-and-time-evidence.md` 与逐镜 `2σ`。
+- **AI 几何生产**：新增 `references/ai-geometry-production.md`（AG-01…AG-12）+ 背景 `references/ai-geometry-research-20261201.md` + `SKILL.md` 步骤 2.5 与开工检查第 9 条。核心四件：比例归一（记 `scale_source`）、溯源（`whitebox_source` 两处一致）、许可闸（先填许可卡）、冻结（不能保证确定性就只生成一次）。角色仍只能来自 L3。
+- **红线新增两条**：14（AI 几何缺溯源/`relative_only` 写进米制/许可证 `deny` 仍用）、15（用"可复现"冒充"正确"，或差异不归因直接重渲覆盖）。
+**知识整合（同日第二轮）**：起因是"同一个问题在不同材料里有不同方案"。全量盘点后确认知识分布在四处：skill 仓库（references 41 篇 md + 3 json）、WeKnora「3D白模与预演制作经验库」（**54 篇，混着 0.7.0 / 0.8.x / 2.0.x 三代**）、各轮验证目录、实拍项目目录；其中知识库标题为 `SKILL.md` 的那篇实际是 **0.7.0**，而 10 篇"无版本前缀"的同名文档内容等于 **0.8.0**。
+
+- **新增 `references/decision-register.md`**：11 节、约 90 条议题，每条给"现行唯一答案 / 依据 / 废止项"。含 §0 权威层级（原件 > 用户明示 > 本机实测 > CHANGELOG > 内部调研 > 外部二手 > 推断）、§7 编号消歧（`A12/A16/A17/AS-03` 多义、`5%` 六义、`95%` 两义、`2 cm` 三义、`null` vs `"unknown"`、四套帧字段名）、§8 既存缺陷表、§10 未决 7 项、§11 废止速查。
+- **新增 `references/knowledge-governance.md`**：文档四级分类（现行/已取代/过程记录/手工笔记）、必须删除的 19 篇 `bm-skills 0.8.1 / …`、必须整篇替换的 10 篇、**先删后传**（`docs_upload.mjs` 只会新增）、上传后 SHA 回读四项巡检。
+- **修掉 7 处既存缺陷**（缺陷非新规则，直接修）：`frame_audit.py --contact-tol` 去掉默认 0.02（缺容差改判 `unknown` 并阻断，否则默认运行即撞红线 12）；`camera_plan_check.py` 的 `pass_with_unknowns` 改名 `structurally_valid_with_unknowns`（原名含 pass 且 exit 0，会被读成门通过）；`pitfalls.md` #64/#65 的 `Q4/Q3` 回改为 `T4/T3`；红线 7 的"三者"改为"四者（5 mm/CV 5%/循环 ±5%/2σ）"；`spec_frame_number` 是幽灵字段（schema 里不存在）改为 `frame_number1`；`SKILL §2` 的"纯灰白模"加限定（只约束环境与打光，角色按色板四色 `#D63E3E` 等）；恢复 0.8.x 被误删的"先立尺度参照"，但**改用非人形几何**（"1.8 m 灰人形占位"触红线 1 且身高不符），并强制记录 `camera_height_m`。
+- **开工检查新增第 0 条**："先查决策台账"，并声明裸引用 `A12/A16/AS-03/Q3/Q5` 视为无效。
+
+- **未改动**：Q0/Q1 视觉签收责任、L3 唯一来源、5% 是项目目标而非米制保证、存储纪律、老台账与其历史副本（保持字节不变，FR-14）。
 
 ## 2.0.2 — 2026-11-26（prune 证据完整性）
 

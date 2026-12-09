@@ -10,6 +10,10 @@
 py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18" numpy opencv-python
 ```
 
+## YOLO 查漏模块（视频测绘）
+
+主机检测环境执行 `python -B -m unittest discover -s tools/survey_discovery/tests -v`；实片和实际 Comfy 回执仍需独立生成。运行说明见 `references/survey-discovery.md`。
+
 ## 三步核验
 
 在包含 `bm-skills/` 解压目录的 PowerShell 窗口中运行：
@@ -49,3 +53,30 @@ py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18" numpy opencv-python
 ## 外部 quick_validate
 
 `quick_validate` 由宿主或技能安装环境提供，不在此包内，也不是上述三步的一部分。安装后按宿主记录的命令对已安装的 `SKILL.md` 执行，并保留完整输出和退出码。包内自检通过不代表外部 `quick_validate` 通过。
+
+## 2.5.0 清单预演回归
+
+`python tools/scene_manifest/check_regression.py --root <资源根目录> <单镜清单> <多镜清单>`：只读验证两份真实清单，分别变异源哈希、关键帧 PTS、运镜覆盖、镜段、实例和视觉签收字段，多镜变焦再删一条焦距键，要求基线通过、每个坏样本以指定原因被拒。此检查不渲染、不签发 Q0/Q1；变焦和硬切运行时表现要在实际 Blender 工程内复开核对。
+
+## 3060 执行端（2.5.1）
+
+标准库合约回归：`python tools/rtx3060/tests/test_worker.py`（合成控制不等于推理）。只有独立的笔记本测试 ZIP 含两个实际三帧视频；按 `tools/rtx3060/START_HERE_先读.md` 测。主机收回 `returns/` 后，用发出前保存的原包 `worker.py verify`（校验绑定、状态及输出；不会执行回传 Python）。低置信度/失败单独报告。没有目标卡回执前不得写“3060 已推理”。
+
+
+## 2.6.0 严格容差与 WeKnora 域名接入回归
+
+```powershell
+py -3.12 -B -m unittest discover -s .\tools\tests -v
+py -3.12 -B -m unittest discover -s .\tools\survey_discovery\tests -v
+py -3.12 -B -m unittest tools\rtx3060\tests\test_worker.py -v
+```
+
+6 个数值门测试覆盖精确 `5.00%`、小于/大于边界、浮点窄舍入、零基准和非有限数；域名回归覆盖 HTTPS/loopback、远端 HTTP 拒绝、跨域凭据拒绝、重定向失败和精确 KB 身份。没有本机授权令牌时，只跑模拟回归，不把公网连通说成现场 WeKnora 认证成功。
+
+Windows 端（不能在 Linux shell 中用实际 NVIDIA 硬件结果代替）运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-AdaptationPrompt.ps1
+```
+
+只有脚本当场识别到真实 NVIDIA RTX 3060 才会输出自适配提示词；该行为不执行模型。Claude Code endpoint 配置脚本解析可静态检查；真实笔记本联通必须由 RTX 3060 用户安全取得只读 MCP token 后在该设备上运行 `Configure-WeKnoraMcp.ps1`，并用 `/mcp`/目标知识检索回执确认，不能由本机模拟冒充。`Get-WeKnoraHeaders.ps1` 的 DPAPI 路径可用无意义测试 token 在 Windows 隔离临时目录回归，不接入远端。用户令牌、实际源视频、Blend 工程、隐藏密钥和客户数据不得用于测试。

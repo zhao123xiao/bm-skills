@@ -1,0 +1,151 @@
+{
+  "index_version": "1.0.0",
+  "last_updated": "2026-11-30",
+  "note": "从 references/measurement-failure-ledger-20261121.md 的 8 条历史记录建立初始索引。索引只做指针，不复制证据；证据与判词以台账原文为准。所有条目的 link_status 均为 unlinked：规则互链需要由 registry 所有者确认 rule_id 后回填，本文件不推测映射。",
+  "signatures": [
+    {
+      "signature_key": "survey.same-frame-overlap-as-holdout",
+      "domain": "survey",
+      "canonical_signature": "同一组注册帧/同一批点被当作独立跨片段验证（同帧重叠不等于留出）",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 1,
+          "failure_id": "F-20261121-01"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.fragment-gauge-averaged",
+      "domain": "survey",
+      "canonical_signature": "各 fragment 的 K/焦距/尺度被平均或 Sim(3) 对齐后宣称全片统一空间成立",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 2,
+          "failure_id": "F-20261121-02"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.tracker-quality-as-geometry-truth",
+      "domain": "survey",
+      "canonical_signature": "跟踪/光流/深度/分割的质量被当作实体边界或米制真值",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 3,
+          "failure_id": "F-20261121-03"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.unknown-dropped-from-denominator",
+      "domain": "survey",
+      "canonical_signature": "95% 分母重复计实例，或把 unknown 当离屏/不存在而从分母删除",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 4,
+          "failure_id": "F-20261121-04"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.pair-count-as-pass-count",
+      "domain": "survey",
+      "canonical_signature": "窗口枚举得到的相邻对数量被当作成功几何估计数量或全镜轨迹连续性",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 5,
+          "failure_id": "F-20261121-05"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.instance-track-crossed-out-of-frame",
+      "domain": "survey",
+      "canonical_signature": "同类亮物体在主体出画后按视觉类别/近邻被接续成同一实例轨迹",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 6,
+          "failure_id": "F-20261121-06"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.validator-exit-ignored",
+      "domain": "survey",
+      "canonical_signature": "官方 validator 非零退出码被项目自定义门禁结果豁免",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 7,
+          "failure_id": "F-20261121-07"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    },
+    {
+      "signature_key": "survey.integrity-as-q0-pass",
+      "domain": "survey",
+      "canonical_signature": "UI 可打开/截图成功/帧哈希一致/帧数完整被当作 Q0 空间或视觉通过",
+      "hits": [
+        {
+          "project": "ocean-piano",
+          "ledger": "references/measurement-failure-ledger-20261121.md",
+          "rule_no": 8,
+          "failure_id": "F-20261121-08"
+        }
+      ],
+      "recurrence": 1,
+      "linked_rules": [],
+      "link_status": "unlinked",
+      "status": "active",
+      "promote_candidate": false
+    }
+  ]
+}

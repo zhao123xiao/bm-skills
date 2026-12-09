@@ -24,6 +24,7 @@ from fractions import Fraction
 from pathlib import Path
 from PIL import Image
 from frame_review_scope import PROTOCOL_12, CHARACTER, SCENE, SCENE_PROTOCOL, state_digest_invalid, read_contract, expand_scope, actor_results, frame_status
+from tolerance import relative_error_pct, within_tolerance
 
 PROTOCOL = "bm-ai-frame-review/1.0"  # manifest protocol
 LEGACY_REVIEW_PROTOCOL = "bm-ai-frame-review/1.0"
@@ -352,7 +353,7 @@ def prepare(args) -> int:
 
 {"正式资格：本包已绑定候选；仍须完成 validate 并读取回执资格状态。" if contract else "醒目诊断：本包是未绑定候选的历史 1.1 包，只能回读，不能用于正式交接。"}
 
-对每帧按 references/q0-q1-review.md 记录。Q0 场景审核对可比较尺寸/比例/相对间距使用项目 5% 目标；预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核不使用场景尺寸 5% 公式。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 bm-ai-frame-review/1.1、根字段 gate 与 manifest gate 一致。完成后运行：
+对每帧按 references/q0-q1-review.md 记录。Q0 场景审核对可比较尺寸/比例/相对间距使用逐项 ≤5%（含 5.00% 边界）；预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核不使用场景尺寸 5% 公式。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 bm-ai-frame-review/1.1、根字段 gate 与 manifest gate 一致。完成后运行：
 
 ```
 python tools/frame_review.py validate --manifest manifest.json --reviews reviews.json
@@ -728,10 +729,10 @@ def validate(args) -> int:
                     if reported_error is not None:
                         errors.append(f"frame {idx} metric {metric_pos}: relative error is undefined for a zero reference; use another metric")
                     continue
-                computed_error = abs(model_value - ref_value) / abs(ref_value) * 100.0
+                computed_error = relative_error_pct(ref_value, model_value)
                 if reported_error is not None and not math.isclose(float(reported_error), computed_error, rel_tol=0.01, abs_tol=0.05):
                     errors.append(f"frame {idx} metric {metric_pos}: reported relative_error_pct does not match reference/model values")
-                if tolerance is not None and computed_error > float(tolerance) + 1e-6:
+                if tolerance is not None and not within_tolerance(computed_error, tolerance):
                     over_tolerance = True
             if over_tolerance and status in ("aligned", "within_tolerance", "predicted_continue"):
                 errors.append(f"frame {idx}: a recorded metric exceeds its tolerance but status is non-blocking")

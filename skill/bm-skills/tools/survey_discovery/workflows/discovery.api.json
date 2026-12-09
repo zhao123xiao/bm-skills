@@ -1,0 +1,1 @@
+{"1":{"class_type":"BMYoloSourceBind","inputs":{"job":"__JOB__","source_sha256":"__SOURCE_SHA__","run_id":"__RUN_ID__"}},"2":{"class_type":"BMYoloGapDetect","inputs":{"subject":["1",0],"cache_policy":"fresh"}},"3":{"class_type":"BMYoloReviewQueue","inputs":{"stage":["2",0],"expected_job":"__JOB__"}}}

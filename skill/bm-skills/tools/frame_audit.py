@@ -52,7 +52,11 @@ def parse_args():
     ap.add_argument("--cut-index0", default="")
     ap.add_argument("--wall-tol", type=float, default=0.02)
     ap.add_argument("--floor-tol", type=float, default=0.005)
-    ap.add_argument("--contact-tol", type=float, default=0.02)
+    # B-1（2.1.0 修正）：全局 --contact-tol 不再有默认值。
+    # 窗口没写 tolerance_m 且没给 --contact-tol 时，该窗口一律按 unknown 处理，
+    # 绝不回退到"全片一个接触容差"（红线 12）。
+    ap.add_argument("--contact-tol", type=float, default=None,
+                    help="全局接触容差（米）。缺省不给：未写 tolerance_m 的窗口将被判 unknown 而非套用默认值。")
     ap.add_argument("--jump-tol", type=float, default=1.0)
     return ap.parse_args(argv)
 
@@ -332,7 +336,9 @@ def main():
                 bpy.context.view_layer.update()
                 depsgraph = bpy.context.evaluated_depsgraph_get()
                 target_matrices[f] = target.evaluated_get(depsgraph).matrix_world.copy()
-        tolerance = args.contact_tol if window["tolerance_m"] is None else window["tolerance_m"]
+        tolerance = window["tolerance_m"] if window["tolerance_m"] is not None else args.contact_tol
+        tolerance_source = ("window" if window["tolerance_m"] is not None
+                            else "global_flag" if args.contact_tol is not None else "missing")
         window_cuts = sorted(c for c in cuts if window["start_index0"] < c <= window["end_index0"])
         segments = []
         for sample_i, sample in enumerate(samples):
@@ -370,11 +376,13 @@ def main():
                           "continuity_exempted": bool(window_cuts),
                           "target_object": window["target_object"] or None,
                           "tolerance_m": tolerance,
+                          "tolerance_source": tolerance_source,
                           "max_deviation_m": round(max_dev, 4),
                           "net_displacement_m": round(net, 4),
                           "path_length_m": round(path, 4),
                           "z_range_m": [round(min(zs), 4), round(max(zs), 4)],
-                          "fail": max_dev > tolerance})
+                          # tolerance 缺失时 fail 记 null（unknown），不默认 False。
+                          "fail": (None if tolerance is None else max_dev > tolerance)})
 
     gates = {
         "wall": {"status": "fail" if wall_fail else "pass",
@@ -388,10 +396,13 @@ def main():
                   "mode": "evaluated mesh min vertex z",
                   "tolerance_m": args.floor_tol, "frames": len(floor_fail),
                   "max_m": round(max((x["floor_violation_m"] for x in frames), default=0.0), 4)},
-        "contact": {"status": ("unknown" if not windows else
-                                "fail" if any(x["fail"] for x in drift) else "pass"),
+        "contact": {"status": ("unknown" if (not windows or any(x["tolerance_m"] is None for x in drift))
+                                else "fail" if any(x["fail"] for x in drift) else "pass"),
                     "mode": "bone head+tail proxy against world anchor or target-object transform",
-                    "default_tolerance_m": args.contact_tol, "items": drift,
+                    "global_tolerance_m": args.contact_tol,
+                    "tolerance_missing_windows": sorted({x["window"] for x in drift if x["tolerance_m"] is None}),
+                    "note": "no global default: windows without tolerance_m are unknown, never silently defaulted",
+                    "items": drift,
                     "configured_windows": len(windows)},
         "cut_jumps": {"status": ("unknown" if not root_track else "fail" if undeclared else "pass"),
                       "mode": "root displacement between frames; cuts must be declared",

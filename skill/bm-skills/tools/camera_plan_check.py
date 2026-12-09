@@ -90,7 +90,10 @@ def check_plan(plan):
             for axis, value in enumerate(point):
                 _number(value, f"{label}.principal_point[{axis}]")
 
-    return {"status": "pass_with_unknowns" if unknown else "pass",
+    # B-2（2.1.0 修正）：旧名 pass_with_unknowns 含 "pass" 且退出码 0，会被读成"门通过"。
+    # 本检查器只证明**结构合规**，不证明解算正确或视觉通过；状态名不得含 pass。
+    return {"status": "structurally_valid_with_unknowns" if unknown else "structurally_valid",
+            "check_scope": "structure only; not a gate pass (see SKILL §步骤 3 / frame-audit §7)",
             "camera_evidence_unknown": unknown,
             "execution_fields": {"shots": len(shots), "keys": len(keys)}}
 

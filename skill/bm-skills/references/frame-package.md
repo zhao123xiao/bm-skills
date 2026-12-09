@@ -2,7 +2,9 @@
 
 > **现行默认（版本 2.0.0）**。本文件是拆帧的唯一契约。旧版「按 shot 分目录 + overlays + boards + thumbs + 每轮渲染各存一套帧」的做法**作废**：它把同一个画面存了 9–10 份，一个 472 帧的项目实测占用 16.08 GB，其中 13.57 GB 是 PNG。
 >
-> 工具：`tools/prepare_measurement_package.py`（生成 + 校验）、`tools/frame_issue_ref.py`（校验问题清单）。
+> **2.4.0 补充**：关键帧改为"全帧入库后由 Agent 结合向量判定"，拆帧分两步（§4.1）；知识库全帧检索副本为正式例外（§1.1）。流程与规则见 `references/frame-vector-keyframe.md`。
+>
+> 工具：`tools/prepare_measurement_package.py`（生成 + 校验 + 补导关键帧）、`tools/frame_issue_ref.py`（校验问题清单）。
 > 测量方法：`references/measurement-work-package.md`。模板：`templates/keyframe-survey.md`、`templates/full-frame-index.md`、`templates/issue-ledger.md`。
 
 ## 1. 硬约束（命中即返工）
@@ -13,6 +15,16 @@
 4. **问题不进图**：任何"这一块不对"都写进 `issues.md` 的一行表格（帧路径 + 原生像素 bbox + 描述），**禁止**切一张小图当证据。原因：切片既不可索引、又会与全帧重复，还会在返修后与母版失去对应关系。
 5. **不覆盖**：工具拒绝写入已存在的目录。返修产生新包，或显式走迁移流程（§6）。
 6. **下游只引用不复制**：场景/角色/审核 Agent 读同一份帧集；不得把帧复制到自己的工作目录或提示词缓存里。
+
+### 1.1 正式例外（2.4.0，依据：用户明示 2026-12-02）
+
+| 例外 | 允许什么 | 仍然禁止 |
+|---|---|---|
+| WeKnora 每视频知识库的**全帧检索副本** | 与 `all-frames` 同字节上传，显示名按 `S01/f%06d.jpg` 归档，逐帧 `metadata.sha256` 绑定 | 在副本上测量、写 bbox、当审核/交付证据；副本不计入 3 GB 稳态口径，但入库报告须登记体积 |
+| 本地**向量缓存** `vec-cache/` | 存 N×D 向量 + 索引，帧路径指回 `all-frames` | 存任何图像 |
+| 选帧**联系表** `keyframes/overview.jpg`、`shot_SXX.jpg` | 仅供 Agent 选关键帧时审阅 | 当第三套帧点集、测量或问题证据；选定后可删，结论在 `keyframes.json` |
+
+帧包本身仍然只有两个点集，`--verify` 照常拦截包内任何第三套图像。
 
 ## 2. 目录布局
 
@@ -52,8 +64,8 @@ measurement/
 
 选择理由：
 
-- **关键帧要无损**：测线角、算消失点、做平面整流、抠边缘、写像素 bbox，压缩伪影会直接进入测量误差。关键帧数量少（每镜 3–8 帧），PNG 成本可忽略。
-- **全帧不需要无损**：全帧用于看时序、遮挡起止、动作节拍和逐帧对照。q95 4:4:4 在 8-bit 源上保住暗部与细线，同时把体积压到一半。用 `--jpeg-subsampling 0` 保留全色度分辨率，避免砖缝/管线这类高频结构出现色边。
+- **关键帧要无损**：测线角、算消失点、做平面整流、抠边缘、写像素 bbox，压缩伪影会直接进入测量误差。关键帧数量少（通常每镜 3–8 帧；2.4.0 起按覆盖与几何信息增益定，>8 帧须写理由，见 FV-10），PNG 成本可忽略（实测 22 帧 ≈ 73 MB @3840×1632）。
+- **全帧不需要无损**：全帧用于看时序、遮挡起止、动作节拍和逐帧对照；在 M0 还用于按镜头全帧核对运镜（决策登记册 §3.12）。资产局部尺寸仍在关键帧 PNG 上测。q95 4:4:4 在 8-bit 源上保住暗部与细线，同时把体积压到一半。用 `--jpeg-subsampling 0` 保留全色度分辨率，避免砖缝/管线这类高频结构出现色边。
 - **允许关键帧与全帧重复**：同帧在两套里各有一份（约 49 MB），这是按用途分工的**必要重复**，不是事故。反过来（只存 PNG、靠硬链接省空间）在跨盘、压缩包、网盘同步后会退化成两份实体文件，更难管。
 
 ## 4. 生成
@@ -70,6 +82,29 @@ python tools/prepare_measurement_package.py \
 - `--jpeg-quality 95`、`--jpeg-subsampling 0` 为默认；改这两个值等于改契约，必须在项目记录里写明理由。
 - 工具先解码到临时 PNG，再写两套并逐帧哈希，最后自校验一遍；失败自动清理，不留半成品。
 - 生成时会打印 `projected two-set size ≈ …`，先看预算再决定是否继续。
+
+### 4.1 两步式（2.4.0 现行默认）
+
+```bash
+# 第一步：只建全帧点集（keyframe_count=0，keyframe_status=pending_selection；--verify 给 WARN 不报错）
+python tools/prepare_measurement_package.py --video <source.mp4> --shots <shots.json> --keyframes none --out <measurement-dir>
+
+#   → wb_kb_ingest → wb_vec_cache build → wb_keyframe_candidates → Agent 判定 → wb_keyframe_commit
+
+# 第二步：补导关键帧 PNG（清单可直接用 keyframes_selected.json / keyframes.json；每帧理由必填）
+python tools/prepare_measurement_package.py --add-keyframes <keyframes_selected.json> --video <source.mp4> --out <measurement-dir>
+```
+
+`--add-keyframes` 的保护（任一不满足 → exit 2，**包内不做任何改动**）：
+
+1. 包必须是 `--keyframes none` 建的（已有关键帧、`frames/keyframes/` 非空 → 拒绝；不混合两套关键帧）；
+2. 每个关键帧理由非空；清单里写了 `shot` 的必须与 manifest 镜头一致；
+3. `keyframe-survey.md` / `full-frame-index.md` 必须与生成时逐字节相同（已被测绘 Agent 编辑 → 拒绝，防止覆盖测量正文）；
+4. 先 `--verify-hashes` 重算全部全帧 JPEG，再核源片 SHA；
+5. 只解码选定帧（ffmpeg `select`），逐帧证明与对应全帧 JPEG 是**同一帧**：重编码字节相同（`exact_jpeg_reencode`），否则像素 MAD ≤ 3 且小于相邻帧（防差一帧）；
+6. 写入后再 `--verify --verify-hashes`，失败整体回滚；`issues.md` 永不改写。
+
+manifest 的 package 行新增 `keyframe_status`（`pending_selection | selected`）与 `keyframes_added`（清单路径/哈希/时间/方法/匹配统计）。实测（3840×1632，230 帧）：建全帧 40 s / 239 MB；补导 22 帧 4 s，22/22 `exact_jpeg_reencode`。
 
 ## 5. 校验
 
@@ -178,6 +213,8 @@ v1 包（`frames/<shot_id>/`、`overlays/`、`boards/`、`thumbs/`、`renders/*/
 | 找不到某帧 | 索引断号或起始 1-based | `--verify` 会报断号；统一 0-based |
 
 ## 10. 与其他文件的关系
+
+- 拆帧第一步（全帧向量入库、关键帧选取、向量缓存与查询、正式例外的来由）→ `references/frame-vector-keyframe.md`。
 
 - 测量方法、5% 口径、可执行测量步骤 → `references/measurement-work-package.md`。
 - 几何/位置/角度的精细化求解（消失点、单视图度量、平面整流、尺度锚点）→ `references/video-to-geometry.md` + `tools/scene_constraints.py`。

@@ -252,8 +252,13 @@ def _least_squares_point(lines: np.ndarray) -> np.ndarray | None:
 # ------------------------------------------------------------------- calibration
 
 
+FOCAL_MIN_RATIO = 0.35   # f >= 0.35·W  ≈ HFOV ≤ 110°
+FOCAL_MAX_RATIO = 6.0    # f <= 6.0·W   ≈ HFOV ≥ 9.5°（2.4.1：原 1.5·W ≈ HFOV 37° 会把电影长焦全判掉，问题 #24）
+
+
 def focal_from_vps(vps: list[np.ndarray], principal: np.ndarray,
-                   image_width: int | None = None) -> dict[str, Any]:
+                   image_width: int | None = None,
+                   min_ratio: float = FOCAL_MIN_RATIO, max_ratio: float = FOCAL_MAX_RATIO) -> dict[str, Any]:
     """Focal length from mutually orthogonal vanishing points (square pixels).
 
     For orthogonal directions: (v1-c).(v2-c) + f^2 = 0  =>  f^2 = -(v1-c).(v2-c)
@@ -279,8 +284,9 @@ def focal_from_vps(vps: list[np.ndarray], principal: np.ndarray,
                 rejected.append("non-positive focal (VP pair not orthogonal)")
                 continue
             estimate = math.sqrt(value)
-            if image_width and not (0.35 * image_width <= estimate <= 1.5 * image_width):
-                rejected.append(f"implausible focal {estimate:.0f}px for width {image_width}")
+            if image_width and not (min_ratio * image_width <= estimate <= max_ratio * image_width):
+                rejected.append(f"implausible focal {estimate:.0f}px for width {image_width} "
+                                f"(bounds {min_ratio:g}–{max_ratio:g}·W)")
                 continue
             estimates.append(estimate)
     if not estimates:
@@ -444,7 +450,8 @@ def mode_detect(args: argparse.Namespace) -> int:
     for entry in classified["horizontals"][:2]:
         orthogonal.append(np.array(entry["vp"]))
 
-    focal = focal_from_vps(orthogonal, principal, width)
+    focal = focal_from_vps(orthogonal, principal, width, args.focal_min_ratio, args.focal_max_ratio)
+    focal["bounds_ratio"] = [args.focal_min_ratio, args.focal_max_ratio]
     if args.focal_px:
         focal = {"focal_px": float(args.focal_px), "estimates": [float(args.focal_px)],
                  "status": "user_supplied", "source": "user_supplied"}
@@ -912,6 +919,10 @@ def main(argv: list[str] | None = None) -> int:
     detect.add_argument("--min-support", type=int, default=10)
     detect.add_argument("--principal-point", help="cx,cy; default image centre")
     detect.add_argument("--focal-px", type=float, help="override focal length in pixels")
+    detect.add_argument("--focal-min-ratio", type=float, default=FOCAL_MIN_RATIO,
+                        help=f"reject VP focal below this × image width (default {FOCAL_MIN_RATIO})")
+    detect.add_argument("--focal-max-ratio", type=float, default=FOCAL_MAX_RATIO,
+                        help=f"reject VP focal above this × image width (default {FOCAL_MAX_RATIO}; ≈ HFOV 9.5°)")
     detect.add_argument("--out", help="constraints JSON output")
     detect.add_argument("--report", help="markdown report output")
 

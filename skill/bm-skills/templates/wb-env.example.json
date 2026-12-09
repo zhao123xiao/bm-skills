@@ -1,0 +1,21 @@
+{
+  "_comment": "白模拆帧第一步的本机环境。复制到 ~/.bm-skills/wb-env.json 或用 --env 指定；只写令牌文件路径，不写令牌本身。未知键会被拒绝。",
+  "weknora_base": "http://127.0.0.1:8080",
+  "tenant_id": "10001",
+  "weknora_token_file": "~/.xiaoxiao/weknora-token",
+  "embed_url": "http://127.0.0.1:3299/v1/embeddings",
+  "embed_token_file": "%LOCALAPPDATA%/WeKnoraOpenVINO/embedding-token.txt",
+  "embed_model_id": "56178918-ff34-4f50-a306-2e9639ea4783",
+  "embed_model_name": "qwen3-vl-embedding-2b-int8",
+  "embed_dim": 2048,
+  "image_prompt": "Represent this image.",
+  "stub_name": "whitebox-label-stub",
+  "stub_port": 3301,
+  "stub_base_url_from_app": "http://host.docker.internal:{port}/v1",
+  "app_container": "weknora-app",
+  "db_container": "xiaoxiao-paradedb",
+  "db_name": "weknora",
+  "out_root": "D:\\3D-test\\out-comfy\\kb_ingest",
+  "upload_window": 24,
+  "stall_timeout_s": 600
+}

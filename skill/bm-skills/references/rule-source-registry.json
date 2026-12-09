@@ -1,5 +1,5 @@
 {
-  "registry_version": "1.0.1",
+  "registry_version": "1.1.0",
   "last_verified": "2026-11-18",
   "primary_source_files": {
     "白膜验收标准.pdf": "db278068b49e6b6e0001ae43dc6f0afb4623bcc4eba7bc8c55896bd1c92c2edc",
@@ -398,6 +398,244 @@
       },
       "authoritative_status": "not_a_project_acceptance_rule",
       "project_activation": "requires_source_hard_clause_or_approved_video_profile"
+    },
+    {
+      "rule_id": "D-01",
+      "title": "D0 抽检只覆盖每镜首尾帧与事件帧，清单须显式登记",
+      "basis": "internal_process_proposal",
+      "source": {
+        "kind": "internal_process_proposal",
+        "file": "references/determinism-gate.md",
+        "locator": "D0-01",
+        "sha256": "8c59721a55afab75577f968ef1a4ebfde6df7ccb4d3d86068a44c3a366360725"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "D-02",
+      "title": "D0 的 max_diff 默认 0，放宽须留理由且上限为 1",
+      "basis": "internal_process_proposal",
+      "source": {
+        "kind": "internal_process_proposal",
+        "file": "references/determinism-gate.md",
+        "locator": "D0-05",
+        "sha256": "8c59721a55afab75577f968ef1a4ebfde6df7ccb4d3d86068a44c3a366360725"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "D-03",
+      "title": "D0 通过只证明可复现，不得写成 Q0/技术/视觉通过",
+      "basis": "internal_process_proposal",
+      "source": {
+        "kind": "internal_process_proposal",
+        "file": "references/determinism-gate.md",
+        "locator": "D0-07",
+        "sha256": "8c59721a55afab75577f968ef1a4ebfde6df7ccb4d3d86068a44c3a366360725"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "CP-01",
+      "title": "接触测点固定为 13 个 WB_CONTACT_* 标记，骨名取自实测",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/contact-proxy-and-lift.md",
+        "locator": "CP-01",
+        "sha256": "932e34409132117230153f3dc0256c4525ea3ef1414b9bb5a2f753dcf2dd7a1c"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "CP-02",
+      "title": "root_xz 与 lift 拆为两条通道，lift>0 须有腾空依据",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/contact-proxy-and-lift.md",
+        "locator": "TS-01",
+        "sha256": "932e34409132117230153f3dc0256c4525ea3ef1414b9bb5a2f753dcf2dd7a1c"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-01",
+      "title": "AI 几何交接口一律落在文件（.glb）并带 sha256",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-01",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-02",
+      "title": "每次生成须记录分辨率/阈值/算法/模型/seed/prompt",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-02",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-03",
+      "title": "同一 prompt 至少跑两个 threshold 并保留对照",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-03",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-04",
+      "title": "AI 几何须按锚点比例归一，并记 scale_source 与 scale_factor",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-04",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-05",
+      "title": "AI 几何须在 .blend 属性与交接 JSON 两处写同一份 whitebox_source",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-05",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-06",
+      "title": "启用生成模型前须先填许可卡，deny 不得进生产",
+      "basis": "internal_process_proposal",
+      "source": {
+        "kind": "internal_process_proposal",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-06",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-07",
+      "title": "不能保证同 seed 同输出的模型只生成一次并冻结",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-07",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-08",
+      "title": "生成的 .glb 须可读入、无 NaN 顶点、面数在预期量级",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-08",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-09",
+      "title": "生成的包围盒不得退化，游离小块须删净否则弃用",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-09",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-10",
+      "title": "比例校准须可复算，relative_only 不得进米制结论",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-10",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-11",
+      "title": "溯源齐备（两处一致）才可进交付包",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-11",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
+    },
+    {
+      "rule_id": "AG-12",
+      "title": "AI 道具同样要过 Q0，判据是剪影与遮挡而非像不像",
+      "basis": "external_implementation",
+      "source": {
+        "kind": "external_implementation",
+        "file": "references/ai-geometry-production.md",
+        "locator": "AG-12",
+        "sha256": "439a6d556bf1ef9cbeebf4aeb0cd0799de186591f3572f8ec03b7ff1af6d17de"
+      },
+      "authoritative_status": "candidate_pending_user_approval",
+      "project_activation": "requires_user_approval",
+      "status": "active"
     }
   ],
   "unmapped_primary_source_warning": "Primary source hashes establish identity only. Each extracted hard requirement must add exact page/section/cell locator and quote/paraphrase before being activated as a validator block.",
@@ -964,5 +1202,17 @@
       "activation": "blocked_until_exact_locator_and_text_verified"
     }
   ],
-  "global_note": "Do not infer a rule hard status from this registry until verified=true with exact authoritative source file SHA, page/section/sheet-cell locator and exact quote/paraphrase. Main-source file hashes are identity only. No current original-source candidate rule is yet marked verified; therefore source_hard_requirement profile gates are intentionally blocked until exact original page/section/cell and quoted/paraphrased text are reviewed."
+  "global_note": "Do not infer a rule hard status from this registry until verified=true with exact authoritative source file SHA, page/section/sheet-cell locator and exact quote/paraphrase. Main-source file hashes are identity only. No current original-source candidate rule is yet marked verified; therefore source_hard_requirement profile gates are intentionally blocked until exact original page/section/cell and quoted/paraphrased text are reviewed.",
+  "lifecycle_note": "2.2.0 起新增规则带 status 字段（active/dormant/retired）；既有 30 条在未被主动复核前不追写 status，其有效性仍以 authoritative_status 与 project_activation 为准。详见 references/failure-record.md §4。",
+  "known_hash_discrepancies": [
+    {
+      "registry_rule_scope": "AS-01..AS-30",
+      "file": "references/asset-survey-contract.md",
+      "recorded_sha256": "42b1f67d6623b3b3624803114b396188a56aae685eaa2608c9890a64adcf8019",
+      "observed_sha256": "1dd0592e5158a97aa2f105739214edd930d02544795d4476cccfac1a993b99e8",
+      "observed_at": "2026-11-30",
+      "status": "pending_owner_verification",
+      "note": "登记于 2.2.0。既有 30 条的 source.sha256 保持原样未改写。两种可能：(a) 契约文件在 2026-11-18（last_verified）之后被等长修改，registry 未同步；(b) registry 记录的哈希本身有误。需所有者比对历史版本后裁定，裁定前 AS 规则的有效性以正文与 spec-map 为准，不以该哈希为准。"
+    }
+  ]
 }

@@ -20,10 +20,22 @@ read frames by index range, not by folder.
 This tool extracts and indexes evidence only. It does not detect shots, choose
 semantic keyframes (the orchestrator must justify each one), measure geometry, or
 make visual judgments.
+
+Two-step mode (bm-skills 2.4.0, references/frame-vector-keyframe.md):
+
+    1. build with ``--keyframes none``  -> all-frames set only, keyframe_count 0,
+       keyframe_status "pending_selection" (frames then go to the per-video KB as vectors)
+    2. after the agent picks keyframes from the vectors (wb_keyframe_commit.py):
+       ``--add-keyframes keyframes.json --out <package> --video <source>``
+       -> re-hashes every all-frame JPEG, checks the source SHA, decodes only the chosen
+          frames losslessly from the source, proves each PNG is the same frame as its
+          JPEG, then updates manifest / survey / index. issues.md is never touched.
+          Refuses (nothing changed) if the survey or index was already edited.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -159,15 +171,22 @@ def load_shots(path: Path, n_frames: int) -> list[dict[str, Any]]:
     return normalized
 
 
-def load_keyframes(spec: str, n_frames: int) -> list[dict[str, Any]]:
+def load_keyframes(spec: str, n_frames: int, allow_empty: bool = False) -> list[dict[str, Any]]:
     """Parse an explicit keyframe list.
 
     Accepts a comma-separated index list or a JSON file holding either a list of
-    integers or a list of objects with ``index`` and optional ``reason``. A fixed
-    interval is deliberately not supported: keyframes must be justified by
-    geometric information gain, which this tool cannot judge.
+    integers or a list of objects with ``index`` / ``source_frame_index`` / ``frame``
+    and optional ``reason`` / ``shot`` (wb_keyframe_commit's keyframes_selected.json
+    and keyframes.json both work). ``none`` means "build the all-frames set first"
+    and is only accepted when ``allow_empty`` is true. A fixed interval is deliberately
+    not supported: keyframes must be justified by geometric information gain, which
+    this tool cannot judge.
     """
     text = spec.strip()
+    if text.lower() == "none":
+        if allow_empty:
+            return []
+        raise PackageError("'none' is only valid for --keyframes at build time; --add-keyframes needs a real list")
     raw: Any
     if text.startswith("[") or text.startswith("{"):
         raw = json.loads(text)
@@ -187,9 +206,13 @@ def load_keyframes(spec: str, n_frames: int) -> list[dict[str, Any]]:
     for position, item in enumerate(raw):
         if isinstance(item, bool) or not isinstance(item, (int, str, dict)):
             raise PackageError(f"keyframe entry {position} must be an index or object")
+        shot = None
         if isinstance(item, dict):
-            index = item.get("index", item.get("source_frame_index"))
+            index = item.get("index", item.get("source_frame_index", item.get("frame")))
             reason = item.get("reason") or item.get("selection_reason") or ""
+            shot = item.get("shot", item.get("shot_id"))
+            if shot is not None and not isinstance(shot, str):
+                raise PackageError(f"keyframe entry {position} shot must be a string")
         else:
             index = item
             reason = ""
@@ -201,7 +224,7 @@ def load_keyframes(spec: str, n_frames: int) -> list[dict[str, Any]]:
             raise PackageError(f"keyframe index out of range 0..{n_frames - 1}: {index!r}")
         if not isinstance(reason, str):
             raise PackageError(f"keyframe {index} reason must be a string")
-        normalized.append({"source_frame_index": index, "reason": reason.strip()})
+        normalized.append({"source_frame_index": index, "reason": reason.strip(), "shot": shot})
 
     normalized.sort(key=lambda item: item["source_frame_index"])
     seen = set()
@@ -400,7 +423,7 @@ def build_package(args: argparse.Namespace) -> int:
     source_hash = sha256(source)
     media, source_frames = probe_video(source, args.ffprobe)
     shots = load_shots(shots_path, media["decoded_frames"])
-    keyframes = load_keyframes(args.keyframes, media["decoded_frames"])
+    keyframes = load_keyframes(args.keyframes, media["decoded_frames"], allow_empty=True)
     media["jpeg_quality"] = args.jpeg_quality
     media["jpeg_subsampling"] = args.jpeg_subsampling
 
@@ -506,6 +529,7 @@ def build_package(args: argparse.Namespace) -> int:
             **media,
             "shot_map_sha256": sha256(shots_path),
             "keyframe_count": len(keyframes),
+            "keyframe_status": "selected" if keyframes else "pending_selection",
             "keyframe_format": "png",
             "all_frames_format": "jpeg",
             "all_frames_quality": args.jpeg_quality,
@@ -523,6 +547,9 @@ def build_package(args: argparse.Namespace) -> int:
         write_markdown(out, source, source_hash, media, shots, keyframes, frame_rows, manifest_path)
         verify_package(out, source, hashes=False, check_source=False)
 
+        if not keyframes:
+            print("keyframes=none: all-frames set only. Next: wb_kb_ingest -> wb_vec_cache build -> "
+                  "wb_keyframe_candidates -> agent -> wb_keyframe_commit -> --add-keyframes")
         print(f"PREPARED {len(frame_rows)} decoded frames across {len(shots)} shots")
         print(f"keyframes={len(keyframes)} (PNG native)  all_frames={len(frame_rows)} (JPEG q{args.jpeg_quality})")
         print(f"source_sha256={source_hash}")
@@ -578,6 +605,11 @@ def verify_package(package: Path, source: Path | None, hashes: bool, check_sourc
         errors.append("frame rows are not contiguous from 0")
     if package_row.get("keyframe_count") != sum(1 for row in rows if row.get("is_keyframe")):
         errors.append("keyframe_count does not match is_keyframe flags")
+    if package_row.get("keyframe_status") == "pending_selection":
+        if package_row.get("keyframe_count"):
+            errors.append("keyframe_status is pending_selection but keyframe_count is not 0")
+        warnings.append("keyframes not selected yet (built with --keyframes none); "
+                        "run --add-keyframes after wb_keyframe_commit.py")
 
     for row in rows:
         jpeg = package / row["frame_path"]
@@ -948,12 +980,202 @@ def package_frame_size(package: Path) -> tuple[int, int]:
     return 0, 0
 
 
+def shots_from_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rebuild the confirmed shot ranges from manifest frame rows (contiguous shot_id runs)."""
+    shots: list[dict[str, Any]] = []
+    for row in rows:
+        index = row["source_frame_index"]
+        if shots and shots[-1]["id"] == row.get("shot_id") and shots[-1]["source_index0_end"] == index - 1:
+            shots[-1]["source_index0_end"] = index
+        else:
+            shots.append({"id": row.get("shot_id"), "scene_id": row.get("scene_id"),
+                          "source_index0_start": index, "source_index0_end": index})
+    return shots
+
+
+def media_from_package(package_row: dict[str, Any]) -> dict[str, Any]:
+    media = {key: package_row.get(key) for key in (
+        "width", "height", "sample_aspect_ratio", "avg_frame_rate", "time_base", "decoded_frames", "jpeg_quality")}
+    if media["jpeg_quality"] is None:
+        media["jpeg_quality"] = package_row.get("all_frames_quality")
+    return media
+
+
+def edited_generated_markdown(package: Path, package_row: dict[str, Any], rows: list[dict[str, Any]],
+                              shots: list[dict[str, Any]]) -> list[str]:
+    """Regenerate the keyframe-less survey/index in a scratch dir and list files that no longer match."""
+    with tempfile.TemporaryDirectory(prefix="bm-mdcheck-", dir=package.parent) as temp_name:
+        scratch = Path(temp_name)
+        write_markdown(scratch, package_row["source_path"], package_row["source_sha256"],
+                       media_from_package(package_row), shots, [], rows, package / "manifest.jsonl")
+        changed = []
+        for name in ("keyframe-survey.md", "full-frame-index.md"):
+            current = package / name
+            if not current.is_file() or current.read_bytes() != (scratch / name).read_bytes():
+                changed.append(name)
+    return changed
+
+
+def match_keyframe_to_jpeg(png: Path, package: Path, rows: list[dict[str, Any]], index: int,
+                           quality: int, subsampling: int) -> tuple[str, float]:
+    """Prove the decoded PNG is source frame ``index``: exact JPEG re-encode, else pixel MAD vs neighbours."""
+    try:
+        from PIL import Image, ImageChops, ImageStat
+        import io
+    except ImportError:
+        raise PackageError("Pillow is required for --add-keyframes") from None
+    with Image.open(png) as image:
+        rgb = image.convert("RGB")
+    buffer = io.BytesIO()
+    rgb.save(buffer, "JPEG", quality=quality, subsampling=subsampling, optimize=False, progressive=False)
+    if hashlib.sha256(buffer.getvalue()).hexdigest() == rows[index].get("frame_sha256"):
+        return "exact_jpeg_reencode", 0.0
+
+    def mad(i: int) -> float:
+        with Image.open(package / rows[i]["frame_path"]) as other:
+            return sum(ImageStat.Stat(ImageChops.difference(rgb, other.convert("RGB"))).mean) / 3.0
+
+    own = mad(index)
+    neighbours = [mad(i) for i in (index - 1, index + 1) if 0 <= i < len(rows)]
+    if own > 3.0:
+        raise PackageError(f"decoded frame {index} differs from all-frames JPEG (MAD {own:.2f} > 3.0); "
+                           "decoder/source mismatch, nothing changed")
+    if neighbours and own > min(neighbours):
+        raise PackageError(f"decoded frame {index} looks more like a neighbour (MAD {own:.2f} vs "
+                           f"{min(neighbours):.2f}); possible off-by-one decode, nothing changed")
+    return "pixel_mad", round(own, 3)
+
+
+def add_keyframes(args: argparse.Namespace) -> int:
+    package = Path(args.out).expanduser().resolve()
+    source = Path(args.video).expanduser().resolve()
+    manifest_path = package / "manifest.jsonl"
+    if not manifest_path.is_file():
+        raise PackageError(f"--add-keyframes needs an existing package (manifest missing): {package}")
+    if not source.is_file():
+        raise PackageError(f"source video does not exist: {source}")
+    commitments = parse_commitments(package)
+    package_row, rows = commitments["package"], commitments["frames"]
+    if package_row.get("protocol") != PROTOCOL:
+        raise PackageError(f"protocol is {package_row.get('protocol')!r}, expected {PROTOCOL!r}")
+    existing = [row["source_frame_index"] for row in rows if row.get("is_keyframe")]
+    if existing or package_row.get("keyframe_count"):
+        raise PackageError(f"package already has {len(existing)} keyframes; --add-keyframes only fills a package "
+                           "built with --keyframes none (build a new package instead of mixing keyframe sets)")
+    key_dir = package / KEYFRAME_DIR
+    if key_dir.is_dir() and any(key_dir.iterdir()):
+        raise PackageError(f"{KEYFRAME_DIR.as_posix()}/ is not empty; nothing changed")
+
+    keyframes = load_keyframes(args.add_keyframes, len(rows))
+    no_reason = [item["source_frame_index"] for item in keyframes if not item["reason"]]
+    if no_reason:
+        raise PackageError(f"every added keyframe needs a selection reason; missing for {no_reason[:10]}")
+    for item in keyframes:
+        row_shot = rows[item["source_frame_index"]].get("shot_id")
+        if item.get("shot") and item["shot"] != row_shot:
+            raise PackageError(f"keyframe {item['source_frame_index']} is in shot {row_shot}, list says {item['shot']}")
+    shots = shots_from_rows(rows)
+    changed = edited_generated_markdown(package, package_row, rows, shots)
+    if changed:
+        raise PackageError(f"{', '.join(changed)} changed after the build; adding keyframes would overwrite that work. "
+                           "Nothing changed. Build a fresh package with --keyframes none, or add keyframes before editing.")
+
+    print(f"checking package: re-hashing {len(rows)} all-frame JPEGs …")
+    if verify_package(package, None, hashes=True, check_source=False) != 0:
+        raise PackageError("package verification failed before adding keyframes; nothing changed")
+    if sha256(source) != package_row.get("source_sha256"):
+        raise PackageError("source video SHA-256 does not match the package manifest; nothing changed")
+
+    indices = [item["source_frame_index"] for item in keyframes]
+    quality = int(package_row.get("all_frames_quality") or package_row.get("jpeg_quality") or 95)
+    subsampling = int(package_row.get("all_frames_subsampling") or package_row.get("jpeg_subsampling") or 0)
+    spec_path = Path(args.add_keyframes).expanduser()
+    spec_sha = sha256(spec_path) if spec_path.is_file() else hashlib.sha256(args.add_keyframes.encode()).hexdigest()
+
+    with tempfile.TemporaryDirectory(prefix="bm-addkf-", dir=package.parent) as temp_name:
+        raw_dir = Path(temp_name)
+        expression = "+".join(f"eq(n\\,{index})" for index in indices)
+        command = [args.ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source), "-map", "0:v:0",
+                   "-vf", f"select='{expression}'", "-fps_mode", "passthrough", "-start_number", "0",
+                   str(raw_dir / "kf_%08d.png")]
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode:
+            raise PackageError(result.stderr.strip()[-3000:] or f"ffmpeg failed with exit code {result.returncode}")
+        extracted = sorted(raw_dir.glob("kf_*.png"))
+        if len(extracted) != len(indices):
+            raise PackageError(f"decoded {len(extracted)} keyframes, expected {len(indices)}; nothing changed")
+        matches = []
+        for index, png in zip(indices, extracted):
+            width, height = png_dimensions(png)
+            if (width, height) != (package_row.get("width"), package_row.get("height")):
+                raise PackageError(f"keyframe {index} raster {width}x{height} differs from package "
+                                   f"{package_row.get('width')}x{package_row.get('height')}")
+            method, mad = match_keyframe_to_jpeg(png, package, rows, index, quality, subsampling)
+            matches.append({"frame": index, "method": method, "mad": mad})
+        print(f"decoded {len(indices)} keyframes; all match their all-frame JPEG "
+              f"({sum(m['method'] == 'exact_jpeg_reencode' for m in matches)} exact re-encode, "
+              f"{sum(m['method'] == 'pixel_mad' for m in matches)} pixel MAD)")
+
+        backups = {path: path.read_bytes() for path in (
+            manifest_path, package / "keyframe-survey.md", package / "full-frame-index.md", package / "issues.md")
+            if path.is_file()}
+        key_dir.mkdir(parents=True, exist_ok=True)
+        moved: list[Path] = []
+        success = False
+        try:
+            for index, png in zip(indices, extracted):
+                relative = (KEYFRAME_DIR / f"f{index:06d}.png").as_posix()
+                target = package / relative
+                shutil.move(str(png), target)
+                moved.append(target)
+                rows[index].update({"is_keyframe": True, "keyframe_path": relative,
+                                    "keyframe_sha256": sha256(target), "keyframe_bytes": target.stat().st_size})
+            package_row["keyframe_count"] = len(indices)
+            package_row["keyframe_status"] = "selected"
+            package_row["keyframes_added"] = {
+                "spec": str(spec_path) if spec_path.is_file() else "inline",
+                "spec_sha256": spec_sha,
+                "added_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                "method": "ffmpeg select (lossless PNG from source) + match against all-frame JPEG",
+                "exact_reencode": sum(m["method"] == "exact_jpeg_reencode" for m in matches),
+                "max_mad": max(m["mad"] for m in matches),
+            }
+            package_row["total_image_bytes"] = (sum(row["file_bytes"] for row in rows)
+                                                + sum(row["keyframe_bytes"] for row in rows if row.get("keyframe_path")))
+            with manifest_path.open("w", encoding="utf-8", newline="\n") as stream:
+                stream.write(json.dumps(package_row, ensure_ascii=False) + "\n")
+                for row in rows:
+                    stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+            write_markdown(package, package_row["source_path"], package_row["source_sha256"],
+                           media_from_package(package_row), shots, keyframes, rows, manifest_path)
+            issues_path = package / "issues.md"
+            if issues_path in backups:  # issues.md is agent-owned: never rewritten by --add-keyframes
+                issues_path.write_bytes(backups[issues_path])
+            if verify_package(package, source, hashes=True, check_source=False) != 0:
+                raise PackageError("verification failed after adding keyframes; rolled back")
+            success = True
+        finally:
+            if not success:
+                for target in moved:
+                    target.unlink(missing_ok=True)
+                for path, data in backups.items():
+                    path.write_bytes(data)
+    print(f"ADDED {len(indices)} keyframes (native PNG) to {package}")
+    print(f"keyframes={indices}")
+    print(f"package_total={human_mb(package_row['total_image_bytes'] / 1024 / 1024)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--video", help="source video path (required to build; optional to verify)")
     parser.add_argument("--shots", help="confirmed shot ranges JSON; inclusive 0-based source indices")
     parser.add_argument("--out", help="new output directory (build) or existing package (--verify)")
-    parser.add_argument("--keyframes", help="explicit keyframe indices: comma list, or JSON path with indices/reasons")
+    parser.add_argument("--keyframes", help="explicit keyframe indices: comma list, or JSON path with indices/reasons; "
+                                             "'none' = all-frames set only, keyframes added later with --add-keyframes")
+    parser.add_argument("--add-keyframes", metavar="SPEC",
+                        help="fill keyframes (JSON path or comma list, reasons required) into an existing package "
+                             "built with --keyframes none; requires --out <package> and --video <source>")
     parser.add_argument("--jpeg-quality", type=int, default=95, help="all-frames JPEG quality (default 95)")
     parser.add_argument("--jpeg-subsampling", type=int, default=0,
                         help="all-frames JPEG chroma subsampling: 0=4:4:4 (default), 2=4:2:0")
@@ -967,6 +1189,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-source", action="store_true", help="with --verify: re-hash the source video")
     args = parser.parse_args(argv)
     try:
+        if args.add_keyframes:
+            if args.verify or args.keyframes:
+                raise PackageError("--add-keyframes cannot be combined with --verify or --keyframes")
+            if not args.out or not args.video:
+                raise PackageError("--add-keyframes requires --out <existing package> and --video <source>")
+            return add_keyframes(args)
         if args.verify:
             if not args.out:
                 raise PackageError("--verify requires --out <measurement-dir>")

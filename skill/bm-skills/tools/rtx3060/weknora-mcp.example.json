@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bm-skills-weknora-readonly": {
+      "type": "http",
+      "url": "https://kb.zhaoxiaoxiao.cloud/mcp/3f05aea6-5ae4-4c51-b89b-92f98d449ed2",
+      "headers": {
+        "Authorization": "Bearer ${BM_WEKNORA_READONLY_TOKEN}"
+      }
+    }
+  }
+}

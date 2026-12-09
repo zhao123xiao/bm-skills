@@ -1,0 +1,1 @@
+{"1":{"class_type":"BM3060Job","inputs":{}},"2":{"class_type":"BM3060LockedModel","inputs":{"subject":["1",2]}},"3":{"class_type":"SDPoseKeypointExtractor","inputs":{"model":["2",0],"vae":["2",1],"image":["1",0],"batch_size":1,"bboxes":["1",1]}},"4":{"class_type":"BM3060Result","inputs":{"poses":["3",0],"subject":["1",2]}}}

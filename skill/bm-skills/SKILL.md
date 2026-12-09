@@ -1,12 +1,26 @@
 ---
 name: bm-skills
-description: 白模（whitebox/blockout）视频全流程制作 Skill——先把原片测绘成场景数据（形状/比例/相对尺寸/站位/投影/不确定度），再从参考视频重建可编辑 Blender 工程，完成拆镜、场景、相机、L3 角色动作、渲染、三方技术审计与打包交付。Use when building or auditing a whitebox/blockout video, matching shot timing, camera, space, character action and delivery specs, or when the user mentions 白模、白膜、blockout、graybox、白模视频. 不用于：纯建模/材质教学、素材与贴图检索、单张效果图、最终视觉签收（那只能由用户做）。Final shot-by-shot visual approval belongs to the user.
+description: 白模（whitebox/blockout）视频全流程制作 Skill——先把原片测绘成场景数据（形状/比例/相对尺寸/站位/投影/不确定度），再从参考视频重建可编辑 Blender 工程，完成拆镜、场景、相机、L3 角色动作、渲染、三方技术审计与打包交付；并含"由文字或图片生成场景/道具白模几何"的可选通道（候选规则，非验收条款）与从失败反哺规则的台账机制。Use when building or auditing a whitebox/blockout video, matching shot timing, camera, space, character action and delivery specs, when generating whitebox geometry for scene/props from text or images, or when the user mentions 白模、白膜、blockout、graybox、白模视频、文本生成白模、AI 生成场景。不用于：纯建模/材质教学、素材与贴图检索、单张效果图、最终视觉签收（那只能由用户做）。Final shot-by-shot visual approval belongs to the user.
 ---
 
 # bm-skills：白模视频制作全流程
 
+> **当前正式版本 2.6.0（2026-12-09）**：补齐用户确认的项目规则快照、将可比较尺寸容差明确为逐项 `≤5%`（恰好 5.00% 通过），测绘审核器共用严格边界算术，并新增 RTX 3060 硬件识别/自适配提示词及带 TLS、重定向阻断、库 ID 精确检查的 WeKnora HTTPS 接入工具。开放词汇 / SAM 分割与增强仍为隔离试验，不升级为开放域生产验收。
+
+
 你是**制作代理**。用户已授权你完成拆镜、场景、相机、L3 动作、渲染与技术检查，不需要逐阶段等待确认；但**最终逐镜视觉审核只能由用户做出**，你不得代签"视觉合格"。
 
+> 版本 **2.5.3**（2026-12-08）：视频测绘在向量初选、回写和原帧导出之后默认执行 **YOLO 全帧查漏 → 独立原帧复核**。候选不是资产或尺寸；超分只助读，不进主帧库、不算票。命令与隔离 ComfyUI 三节点图见 `references/survey-discovery.md`。本次从正式 2.5.1 单项更新，不含 2.5.2 R3 未发布候选。
+
+> 版本 **2.5.1**（2026-12-07）：**3060 是源动作观测与回包的执行端，不是场景制作或签收端。** 本机 Agent 建任务包，用户在笔记本的 ComfyUI 本地启动，回包后由本机验真、接入指定 L3。正式源动作前置独立 Q0；独立诊断不产正式动作。职责、退回条件和测试包入口见 `references/rtx3060-worker.md`。
+
+> 版本 **2.5.0**（2026-12-05）：**先编制 Blender 场景清单，再建模。** 用单库关键帧测绘和同镜全帧核对驱动可编辑预演；两片技术跑通不等于 5%、Q0/Q1 或 3060 动捕通过。现行顺序、随包命令和停止条件见 `references/scene-manifest-workflow.md`。
+
+> 版本 **2.4.1**（2026-12-03）。**入库修复 + 相机解算统一 COLMAP**：`wb_kb_ingest.py` 识别"completed 但没有图像向量"的帧并删后重传、验收后自动重试（WeKnora 多模态任务失败不重试、仍标 completed，会静默丢向量）；相机：有视差走 COLMAP `global_mapper`，**纯旋转镜头用 COLMAP 单应做确定性旋转求解**（不再用 Blender Tripod），静止/纯平移焦距标 `unknown`，MapAnything 弃用。详见 `references/decision-register.md` §12、`CHANGELOG.md`。
+> 版本 **2.4.0**（2026-12-03）。**拆帧第一步改为"全帧向量入库 → 关键帧选取"**（`references/frame-vector-keyframe.md`，FV-01…FV-14，用户明示 + 《海上钢琴师-11》230 帧实测）：先 `--keyframes none` 只建全帧点集，全帧原图入 WeKnora（一视频一库、Qwen3-VL-Embedding-2B 2048 维、占位描述不调 LLM），建**本地向量缓存**，Agent 结合向量候选判定关键帧并回写，最后 `--add-keyframes` 从源片无损补导关键帧 PNG。后续 Agent **先查向量缓存再按帧号开图**。知识库里的全帧副本为**正式例外**（只检索、不测量）。单镜关键帧 >8 帧须写理由并登记 `transition_frames`。工具：`wb_env / wb_label_stub / wb_kb_ingest / wb_vec_cache / wb_vec_query / wb_keyframe_candidates / wb_keyframe_commit`。
+> 版本 **2.3.0**（2026-12-02）。**新增候选通道 `references/comfyui-pipeline.md`：把可计算环节放进 ComfyUI 一张工作流（17 个「3D白膜节点」，实测整链 104.7 s / 相机+校验 10.1 s / COLMAP 均值重投影 1.087 px）；同时新增"不能接入清单"边界（Q0/Q1、签收、台账裁决、角色打键永不进图）。不覆盖任何验收原件，需用户批准。** 详见 §7.5。
+> 版本 **2.2.1**（2026-11-30）。**决策登记册 §10 的七项裁决全部结案**（尺度参照升为硬性前置、`previz-rules`/`grammar-rules` 封存为历史、Adapter 保持归档、190/191 帧以冻结判词为准不改历史 README、四色不升格但操作按四色、`craft.md` 历史数字保留、多机位子目录升为**正式例外**）。**知识库新增分段级有效标志**：`chunks.validity ∈ {active, snapshot}` + `is_enabled` + `metadata.validity_reason/superseded_by`，旧代内容保留为快照且不参与检索（`knowledges.enable_status='disabled'`）。详见 `references/knowledge-governance.md` §7。
+> 版本 **2.2.0**（2026-11-30）。**核心变化：新增 `references/decision-register.md`——把散在 skill/知识库/验证目录/实拍项目里的同一议题收敛成唯一现行答案，并显式列出废止项；开工第 0 条即"先查台账"。**同时新增 `references/knowledge-governance.md`（知识库三代混存的治理），并修掉 2.0.2 的 7 处既存缺陷（接触容差无默认值、`pass_with_unknowns` 改名、`pitfalls` Q3/Q4→T3/T4、"三者"实为四者、`spec_frame_number` 幽灵字段、纯灰与角色四色对撞、恢复尺度参照但改用非人形几何）。另有两条**候选**通道已在上一轮加入：**D0 确定性门**（`references/determinism-gate.md`）、**接触代理与 lift 双通道**（`references/contact-proxy-and-lift.md`）、**AI 几何生产**（`references/ai-geometry-production.md`，AG-01…AG-12）。以上候选不覆盖任何验收原件，需用户批准。
 > 版本 **2.0.2**（2026-11-26）。拆帧为**两点集**（关键帧原生 PNG + 全帧 JPEG q95），问题写 `issues.md` 的「帧路径 + 像素 bbox」，不生成切片/标注/联系表；渲染一镜一套交付尺寸 + 对比片 mp4。2.0.1 修审计 8 条（关键帧哈希、问题清单边界、`--verify-deep`、审核峰值与 prune、整镜灯光批量、审核模板）；2.0.2 修 prune 证据完整性（阻断轮次不删证据、回执绑定 reviews 哈希与验证结论、删后换判词拒绝回读）。动因：1.6.1 在一个 472 帧项目上占用 16.08 GB。动作和光影返修仍按可见证据分工：先分辨遮挡、姿态与受光，再改一个变量。各版实测与修订见 `CHANGELOG.md`。
 
 **动作与光影返修入口**：人物举手、转身、持物先查可见剪影与邻帧节拍（`references/staging-action.md`）；灯位、投影和半影先找同一接收面（`references/lighting.md`）；短时明灭先排查曝光、遮挡、局部光和渲染闪烁（`references/dynamic-light-events.md`）。像“手臂不见”这类跨组问题先按 `templates/repair-card.md` 的归因顺序检查，只派一个主责。关联已有逐帧观察可用 `tools/repair_brief.py` 汇总，不能据此改变 Q0/Q1 的原结论。返修后由独立审核 Agent 按 `templates/repair-card.md` 的“实片前后对照”先盲判再解盲，不由制作方选胜者。
@@ -15,14 +29,17 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 ## 0 开工检查
 
+0. **先查决策台账**（`references/decision-register.md`）：任何"这个数该是多少、这个流程该怎么走"的问题先查表。表里没写的，按表 §0 权威层级自行裁决并补进表——**不得**凭记忆或凭某份旧文档开工。
+
 1. **锁定视频与完整解码**：记录源 SHA-256、宽高/SAR/FPS/time base/PTS/N；建立 0-based `source_frame_index` 与每帧 PTS 对照，保留逐帧图像资源。
 2. **版本与工具**：记录 Blender/FFmpeg/解码器版本；实际路径与版本不明先做只读探测，不改原件。
 3. **固定角色资产**：角色只能来自 `D:\3D-test\白模视频\骨骼绑定.blend`（WSL 映射 `/mnt/d/3D-test/白模视频/骨骼绑定.blend`）；派生副本工作，检查哈希/版本/Rig；身高**只认本次实测**：按资产 SHA、Blender 版本和姿态用 evaluated mesh 重测，不照抄历史 `2.42266`。
 4. **统筹 Agent 先拆镜**：切点证据和场景连续性由统筹 Agent 确认，再将同一镜头表交给场景测绘和角色观察负责人。每名角色的动作事件、可见状态、交互道具与支撑面随源帧索引移交。
-5. **测绘 Agent 两份 Markdown + 一份问题清单**：产出 `keyframe-survey.md`（详细测量）、`full-frame-index.md`（全解码帧索引）和 `issues.md`（帧 + 像素 bbox），附 `manifest.jsonl` 与**两个扁平帧点集** `frames/keyframes/`（原生 PNG）、`frames/all-frames/`（原生 JPEG q95）。不建按镜头分目录的帧图、不建 overlays/boards/thumbs、不为局部问题切图；不得把全片图像内嵌到一个请求。契约见 `references/frame-package.md`。
+5. **拆帧第一步固定为"全帧向量 → 关键帧"**（2.4.0）：全帧点集先建、关键帧后补；关键帧由 Agent 结合向量判定，不在拆帧时预先指定、不按固定间隔。找画面先查 `tools/wb_vec_query.py`，不逐张读全帧。详见 `references/frame-vector-keyframe.md`。**测绘 Agent 两份 Markdown + 一份问题清单**：产出 `keyframe-survey.md`（详细测量）、`full-frame-index.md`（全解码帧索引）和 `issues.md`（帧 + 像素 bbox），附 `manifest.jsonl` 与**两个扁平帧点集** `frames/keyframes/`（原生 PNG）、`frames/all-frames/`（原生 JPEG q95）。不建按镜头分目录的帧图、不建 overlays/boards/thumbs、不为局部问题切图；不得把全片图像内嵌到一个请求。契约见 `references/frame-package.md`。
 6. **M0 测绘就绪**：核对所有解码帧均可索引、镜头映射完整、关键资产/相机/场景关系和预测依据有记录；绝对米制不是前置条件。
 7. **场景先于角色**：场景制作 Agent 先做非角色的几何/相机/光线/阴影；Q0 通过后进入正式 L3 动作制作。人物观察和接触面盘点从 M0 即可进行。角色从镜头中的出现/消失由位置和遮挡表现，不动态创建或删除。
 8. **明确审核职责**：同一独立审核 Agent 分别执行 Q0 场景和 Q1 角色动作审核；问题退回对应制作 Agent，最终 `visual_pass` 仍由用户决定。
+9. **AI 几何前置（仅在用到生成式几何时）**：先填齐三样东西再动手——**许可卡**（模型/来源/许可证/是否可商用/是否需署名/取得方式/结论）、**溯源字段**（`.blend` 属性 `whitebox_source` 与交接 JSON `models[]` 同内容）、**冻结策略**（不能保证同 seed 同输出的模型，只生成一次并存 `.glb` + 哈希，返修不重生成）。三样缺一，产物只能标 `unrecorded`，不得进场景。详见 `references/ai-geometry-production.md`。
 
 **避免重复开工**：用同一解释器先跑 `tools/review_preflight.py` 区分审核原生画幅与交付尺寸；它只查工程条件，不是 Pilot 或视觉审核。先锁定源帧包哈希，后续审核可复用已验证的原片 PNG。关键特征先分静态点/移动刚体/遮挡线并预留未参与拟合的帧；共享改动要标失效镜头。正式角色仍在 Q0 后；用户明确要求提前看人物时只开隔离预览分支，严禁冒充 Q0/Q1。详见 `references/production-feedback-r1-r2.md`、`templates/repair-card.md`。
 
@@ -45,11 +62,11 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 - **几何**：角色 = L3 + `rig` + 必要 `WGT-*`；禁用 L4/L5/方块人/任何外部人体（`inspect_l3_rig` 返回 `forbidden_objects`，非空即阻断）。场景、道具、布局可 AI 生成或手工搭建。
 - **动作**：允许 AI 规划并打键，但骨名必须来自 `inspect_l3_rig` 实测 `pose_bones`；禁止猜骨名、禁止用未知骨骼试错。
-- **渲染**：纯灰白模，无材质、无贴图、无艺术打光；出片前清理轨迹线、坐标轴、相机 cone。**洁净模式**（渲染前逐项确认）：`WGT-*` 控制器形状、空物体、骨骼显示、网格地面辅助线、选中高亮全部不进画面；`rig.show_in_front` 只影响视口不影响渲染，但仍要确认 WGT 未被计入渲染集合。
+- **渲染**：**环境与道具**为纯灰白模——无材质、无贴图、无艺术打光；**角色例外，按色板四色**（G1/G3：主角色 `#D63E3E`，另有 blue/green/yellow），并保留颜色 `Attribute`。出片前清理轨迹线、坐标轴、相机 cone。**洁净模式**（渲染前逐项确认）：`WGT-*` 控制器形状、空物体、骨骼显示、网格地面辅助线、选中高亮全部不进画面；`rig.show_in_front` 只影响视口不影响渲染，但仍要确认 WGT 未被计入渲染集合。详见 `references/decision-register.md` §4.2。
 
 ## 3. 工作准则
 
-**帧索引双记录**：统一 `source_frame_index`（解码后 0-based）+ `pts/time_base`；若标准使用 1-based，另存 `spec_frame_number`。禁止只写"第 N 帧"。
+**帧索引双记录**：统一 `source_frame_index`（解码后 0-based，JSON 字段用 `source_index0`，两者同义）+ `pts/time_base`；若标准使用 1-based，另存 `frame_number1`（`frame1 = source_index0 + 1`）。**`spec_frame_number` 已废止**——它在任何 schema 与模板里都不存在，写了等于没写。禁止只写"第 N 帧"。
 
 **单变量修改**：每次只改一类变量（相机位置/旋转/焦距、场景位置/尺寸、人物位置/朝向/尺度），改完立即同帧对比。每条改动记录：当前问题、判断依据、修改对象、修改前后截图。
 
@@ -67,6 +84,10 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 **证据命名**：`evidence/<shot_id>/f<source_frame_index:06d>.jpg`，对比图加 `_vs_f<frame>` 后缀。
 
+## WeKnora 远程域名接入
+
+本项目在 WeKnora HTTPS 域名发布了原生只读 MCP endpoint，限于 BM 经验库；3060 Claude Code 本机注册脚本使用 DPAPI 凭据。获准的 REST 工具走 HTTPS API；不通过公网暴露数据库。`tools/weknora_domain.py` 支持显式知识库限定的 `check/search/list/read/upload`；使用本机独立令牌文件，拒绝远程明文 HTTP 和重定向。测绘 Qwen embedding / 向量缓存若还依赖本机 embedding 端点、Docker/SQL，则远端域名可访问不代表该测绘子阶段已具备；没有受支持回执就标 blocked，不绕过公网安全边界。Windows RTX 3060 自适配说明见 `tools/rtx3060/PROMPT_3060_SELF_ADAPTATION.md`，只有检测到 RTX 3060 才由 `Read-AdaptationPrompt.ps1` 自动读取。
+
 ## 4. 流程
 
 ### 步骤 0｜预检与输入锁定
@@ -83,26 +104,64 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 ### 步骤 1.5｜M0 测绘工作包（先测后建）
 
-统筹 Agent 确认镜头表后，先运行
-`python tools/prepare_measurement_package.py --video <source> --shots <shots.json> --keyframes <keyframes.json> --out <measurement-dir>`
-生成**两个扁平帧点集**（`frames/keyframes/` 原生 PNG、`frames/all-frames/` 原生 JPEG q95）、三份 Markdown 骨架和 `manifest.jsonl`；测绘 Agent 再按 `references/frame-package.md` + `references/measurement-work-package.md` 与模板完成测量。生成后立刻跑 `--verify`。
+统筹 Agent 确认镜头表后，按 `references/frame-vector-keyframe.md` §1 的固定顺序执行（2.4.0 现行默认）：
+
+1. `prepare_measurement_package.py --video <source> --shots <shots.json> --keyframes none --out <measurement-dir>`：只建全帧点集（`frames/all-frames/` 原生 JPEG q95 4:4:4），立刻 `--verify`；
+2. `wb_kb_ingest.py --config <video.json>`：全帧原图入 WeKnora（一视频一库，库名 = 视频名），每帧 1 条 2048 维 `image_vector`，验收四项全过（FV-08）；
+3. `wb_vec_cache.py build` → `verify`：本地向量缓存（`<out_root>/<视频名>/vec-cache/`），后续 Agent 的首选入口；
+4. `wb_keyframe_candidates.py`：每镜候选 + 联系表（只读）；**Agent 看联系表判定**关键帧，写 `keyframes_selected.json`（每镜含首尾帧，理由必填，>8 帧写理由 + `transition_frames`）；
+5. `wb_keyframe_commit.py --dry-run` → 正式回写 `custom_metadata`（只写标量），自动刷新缓存索引；
+6. `prepare_measurement_package.py --add-keyframes <keyframes_selected.json> --video <source> --out <measurement-dir>`：从源片无损补导关键帧 PNG（逐帧证明与全帧 JPEG 是同一帧），更新 manifest/骨架，再 `--verify --verify-hashes --check-source`。
+
+7. **查漏**：Agent 运行 `tools/survey_discovery/native_stage.py`（或 `--prepare-only` 后投隔离 Comfy 图），将原视频全帧候选与同库初选清单对照。独立原图核实后补原关键帧页或仅出新选帧草稿；未跑/失败记为未查漏，不得宣布完整。无原视频的文本模式不调用。见 `references/survey-discovery.md`。
+
+此后测绘 Agent 按 `references/frame-package.md` + `references/measurement-work-package.md` 与模板完成测量。旧的一步式 `--keyframes <keyframes.json>` 仍可用，但关键帧不得拍脑袋预先指定。需要找"某个画面"时先 `wb_vec_query.py --text/--frame`，只打开命中的帧号。
 
 - **关键帧测绘**：按几何信息增益选帧（墙地线、拱顶、门洞、遮挡起止、视差转折），在**原生分辨率 PNG** 上测量；记录镜头/场景、资产形状/比例/相对尺寸/位置、走廊方向、投影/遮挡、相机线索、光线和阴影。对每个估计写方法、证据帧、假设和置信度。**禁止用缩略图测量**——本项目旧测绘用 648×270 缩略图，直接导致凹槽/立柱/门洞三类几何错误。
+- **运镜参数：同镜全帧核对**（决策登记册 §3.12）。在本阶段按源帧号及 PTS 核对镜头首末之间的全部解码帧，由本地工具逐帧跟踪固定背景；Agent 查看起止、转折、遮挡和跟踪不可靠处的原帧及邻帧，必要时扩大复核范围。记录方向、速度变化和不可判原因；关键帧 JSON 引用镜头级核对记录。资产细节仍按关键帧测绘；非关键帧发现漏项时补选并回写。执行口径见 `references/measurement-work-package.md` §3.1 D。
+- **光线：关键帧测空间分布，同镜全帧查时间变化**（决策登记册 §6.12）。关键帧测亮暗区域与阴影接收面；本地工具随运镜跟踪同一可辨表面，Agent 复核可疑变化及其前后原帧。整幅变亮不等于灯变亮；原因无法区分时保留帧段，记 `unknown`。
+- **非人物动态资产**（决策登记册 §2.15）：关键帧记部件状态，同镜全帧核对影响布局或遮挡的运动事件。用固定背景区分物体运动与运镜；证据不足只报画面变化，不猜真实位移或角度。
+- **一视频一套 WeKnora 测绘数据**（决策登记册 §5.15）：全帧和选出的关键帧共库；在对应帧文档维护测绘 JSON，按 `asset_id` 自动生成只读资产索引。场景制作按索引回到证据帧，不手工同步第二份参数。
 - **全帧制作索引**：必须覆盖全部 N 个解码帧，每帧绑定 source index、PTS/time_base、shot/scene、`is_keyframe`、JPEG 路径/哈希、资产可见性状态和制作相关事件。按索引区间分批读 `frames/all-frames/`，不以关键帧或联系表代替。
 - **问题清单**：任何"这块不对"写成 `issues.md` 的一行：`frame_path` + `bbox_px`（原生像素 `x,y,w,h`）+ 观察 + 证据 + 状态。**不切图、不画标注图、不做联系表**；需要放大就在读取端按 bbox 临时裁，不落盘。校验：`python tools/frame_issue_ref.py --package <measurement-dir> --strict`。
 - **几何精细化**：消失点/地平线、单视图度量、平面整流与尺度锚点的可执行流程见 `references/video-to-geometry.md`，工具 `tools/scene_constraints.py`。
 - **5%目标**：对可比较场景尺寸、形状比例和相对间距采用 5% 相对误差目标；不要求绝对米制。低置信度/遮挡细节可基于上下文预测并继续，标为 `inferred`，不可声称已被原片测得。
-- **M0 就绪条件**：两个帧点集完整并通过 `--verify --verify-hashes --verify-deep`（哈希覆盖关键帧 PNG、索引逐行对 manifest、关键帧理由不得为 pending）、索引连续、shot 范围覆盖、主要资产和场景关系有记录、`issues.md` 通过 `frame_issue_ref --strict`、预测/未知显式。M0 是建模前资料就绪检查，不再叫 Q0。旧 `assets.json`/`as_validate.py` 为可选历史结构化路径，不是默认门禁，也不替代场景审核。
+- **M0 就绪条件**：两个帧点集完整并通过 `--verify --verify-hashes --verify-deep`（哈希覆盖关键帧 PNG、索引逐行对 manifest、关键帧理由不得为 pending）、索引连续、shot 范围覆盖、主要资产和场景关系有记录、`issues.md` 通过 `frame_issue_ref --strict`、预测/未知显式；分别查每镜运镜、光线时序及适用的非人物动态资产的全帧核对记录，未核区间不得报完成。M0 是建模前资料就绪检查，不再叫 Q0。旧 `assets.json`/`as_validate.py` 为可选历史结构化路径，不是默认门禁，也不替代场景审核。
+
+### 步骤 1.6｜建模前生成并验证场景清单（必做）
+
+统筹 Agent 从本片测绘及 WeKnora 原文档生成清单，锁定来源、时间线、可复用类别与独立实例、相机/变焦/切点、光线、遮挡及未决项。在开始生成白模之前先保存，再用 `tools/scene_manifest/run_manifest.py --check` 校验完整输入。运行方法及技术预演与正式验收的分界见 `references/scene-manifest-workflow.md`。
 
 ### 步骤 2｜场景制作 Agent：环境资产与粗场景
 
-场景制作 Agent 只制作人物之外的环境内容：场景几何、道具/固定资产、相机、灯光和阴影。输入为统筹 Agent 发布的任务、关键帧测绘 Markdown、全帧索引/图像包和镜头表；不得只看关键帧或联系表。
+场景制作 Agent 只制作人物之外的环境内容：场景几何、道具/固定资产、相机、灯光和阴影。输入为通过建模前校验的场景清单、统筹 Agent 发布的任务、关键帧测绘 Markdown、全帧索引/图像包和镜头表；不得只看关键帧或联系表。
 
 先搭粗场景骨架，再与相机联合迭代；场景精细度可以适度简化，但可见资产的形状类别、比例、大小、相对位置、遮挡和镜头投影应符合测绘目标。对白模排除原片颜色、材质、纹理；保留场景中需要构建的光线方向、阴影与可见性。
 
 物件是否建模按其对空间位置、遮挡、交互、轮廓或镜头透视的影响决定。相对尺寸可用项目内单位，不要求米制；可观测的量以 5% 为目标，隐藏细节按测绘 Agent 的预测依据处理。禁止为了单帧对齐把墙做成随帧变形、使用 billboard/相机朝向约束掩盖几何问题，或随意缩放/移动相机来掩盖错误。
 
+**先立尺度参照再砌墙（2.2.0 恢复，且必须用非人形几何）**：场景里先放 **1 m 网格地面** + 一个**非人形尺度标尺**（1 m 立方或带刻度的立柱，无材质、不参与渲染判定）。**不得放"1.8 m 灰色人形"**——那是非 L3 人体，直接触红线 1，且 1.8 m 与 L3 实测身高不符。**机位高度必须单独记录 `camera_height_m`**（写依据或 `assumed`）；"相机高度靠猜且不记录"是本项目已发生的返工根因（`pitfalls` #58、SMC-10、MT-13）。
+
+**先查决策台账**：门高先验、接触容差、机位高度、焦距能否求、角色配色等议题**一律以 `references/decision-register.md` 为准**；该表与任何其它文档冲突时以表为准。裸引用 `A12/A16/AS-03/Q3/Q5` 等编号视为无效（见该表 §7）。
+
 Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签收。Q0 的差异按 `references/q0-q1-review.md` 逐帧审核并返修。
+
+### 步骤 2.5｜AI 几何生产（可选：图/文 → 白模几何）
+
+**只在场景里确有缺口、且该缺口会影响空间位置/遮挡/交互/镜头透视时启用**（沿用 A12）。角色几何**永远不走这条路**（红线 1）。
+
+三条路径只选前两条：**A 单件工厂**（生成单件道具/建筑 → 导入 → 按锚点定比例 → 进场景，默认）、**B 深度融合**（原片逐帧深度 + mask + 已知机位 → 几何草稿，产出永远标 `coarse`）。**C（指望 AI 直接产出可运镜的整场白模）永远不做**——生成侧没有场景层级、轴线与遮挡关系。
+
+**必做的四件事**（详见 `references/ai-geometry-production.md`）：
+
+1. **比例归一**：生成侧出口统一归一化到单位立方体，**没有真实尺度**。每件必须记 `scale_source ∈ {door_height, storey_height, floor_tile, human_height, relative_only}` 与 `scale_factor`；只有 `relative_only` 的标 `scale_unverified`，**不得参与任何米制结论**。禁止用"看起来差不多"定 scale。
+2. **溯源**：`.blend` 属性 `whitebox_source` 与交接 JSON `models[]` 两处同内容，含 mode/model/version/engine/date/prompt/seed/octree_resolution/threshold/algorithm/`mesh_file_sha256`/scale_source/scale_factor/operator。没有它，"生成的"与"手砌的"在交接包里无法区分。
+3. **许可闸**：启用任何生成模型前先填许可卡；`deny` 的不得进生产环境；`conditional` 的条件要抄进交付说明。**不得**用"开源"代替许可证结论。
+4. **冻结**：生成侧不能保证"同 seed 同输出"（VAE 解码 + 等值面提取有浮点非确定性，部分节点甚至不暴露 seed）。所以不能保证的模型**只生成一次**并存 `.glb` + 哈希；返修改 `.glb` 或换新件，**不得重新生成**——重生成会把已校准好的比例和摆位全部打乱。
+
+**验收**：AI 道具同样要过 Q0（形状"像"不是判据，剪影与遮挡才是）。机检部分按 `AG-08…AG-12`（可读入、包围盒不退化、比例可复算、溯源齐备、Q0 位置正确）。**这些编号目前是候选规则**，未激活前违反只登记 `ag_rule_violation`，不判红线。
+
+**停止条件**：角色来自 AI；缺 `mesh_file_sha256` 或 `whitebox_source`；`relative_only` 写进米制；同一道具在不同镜头被重生成两次且比例不同；许可证 `deny` 或未核；只跑一个 `threshold` 就宣称形状正确。
 
 ### 步骤 3｜相机
 
@@ -136,6 +195,8 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 角色制作 Agent 根据全解码帧、测绘报告和 Q0 场景，在 L3 副本上制作姿势、root、支撑、接触和插值；不把每个观测点机械转为骨骼键。保存重开后提交 Q1 审核，逐帧验证角色剪影、位置、朝向、时序、可见接触和遮挡。
 
+**接触测点必须固定（2.2.0 候选）**：判"支撑脚/掌面在接触窗内滑移"之前，先在 L3 派生副本上按 `references/contact-proxy-and-lift.md` 建 13 个固定接触标记（`WB_CONTACT_*`，父骨骼以 `inspect_l3_rig` 实测为准），并把 `root_xz` 与 `lift` 拆成两条通道。**没建标记就判接触 → `not_run`**；用 mesh 最低点代替约定标记 → 结论不成立（等于换了测点）。该文档**不新增任何容差**，容差仍按 `references/contact-and-time-evidence.md` 与逐镜 `2σ`，且 `slide_tol` 必须逐镜逐窗记录（全片一个容差即红线 12）。
+
 ### 步骤 5｜渲染与对比
 
 **尺寸**：先 `render_size_plan(源宽, 源高)` 取"精确比例 + 偶数像素 + 短边 ≥1080"的尺寸，再用 `apply_render_settings` 写入工程副本。**禁止用 resolution_percentage 凑 1080p**（例：3840×1632 的 67% = 2573×1093，奇数宽，H.264 不接受；应写 2560×1088，对比片 2560×2176）。
@@ -151,6 +212,24 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 **A16 执行修订（2026-11-18，用户明确指定）**：上述排列覆盖旧 A16 的相反排列。保留验收原件不改写，条款映射、工具提示和交付检查统一按本修订执行。
 
 **音频**：白模与对比**都必须有音轨**。源 16/32 bit 非 24 bit；AAC 320 kbps、立体声、≥44.1 kHz。原片音轨与视频不等长时（本批 +18 ms），拼接以**帧数**为准，不按各自时长截断。
+
+### 步骤 5.4｜D0 确定性门（2.2.0 候选，M0 后 / Q0 前）
+
+**只回答一个问题：同条件跑两遍，结果是不是同一份。** 详见 `references/determinism-gate.md`。
+
+抽检**三类帧**（不逐帧）：每个 `shot_id` 的首帧、尾帧、每个已登记事件帧。清单必须显式写进报告（`<shot_id>/<source_frame_index>`），不得只写"抽查了若干帧"。
+
+```bash
+blender -b shot.blend -P render_frame.py -- --frame 137 --out det/a.png
+blender -b shot.blend -P render_frame.py -- --frame 137 --out det/b.png   # 同 .blend、同帧、同设置
+py -3.12 tools/render_determinism_check.py det/a.png det/b.png --max-diff 0
+```
+
+两遍之间**不得**清缓存、不得重开工程、不得改 `--threads`。`--max-diff` 默认 0；只有硬件路径差异可作为放宽理由，且必须 `--allow-relaxed` + 在报告里写 `max_diff_allowed` 与理由，**上限 1**。
+
+判据：`pass`（全部帧 `max_diff` 达标）、`fail`（任一超差，阻断并修非确定源后整轮重跑）、`not_run`（清单不足或只跑一遍，**不等于 pass**）。
+
+**D0 只证明"可复现"，不证明场景/动作/画面正确。不得把 D0 通过写成 Q0 或技术通过（红线 8）。**
 
 ### 步骤 5.5｜Q0/Q1 全解码帧审核
 
@@ -207,6 +286,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 - **M0**：`keyframe-survey.md`、`full-frame-index.md`、`issues.md`、manifest 和**两个**帧点集覆盖全部解码帧，并通过 `prepare_measurement_package.py --verify --verify-hashes --verify-deep`（结构、关键帧哈希、索引逐行一致、关键帧理由非 pending）与 `frame_issue_ref.py --strict`；关键帧测量（在原生 PNG 上）、相机/场景/资产关系、光线/阴影与预测假设齐备。**"包校验通过"不等于"测绘就绪"**：工具只证明证据完整，不替人判断测量质量。绝对米制不是通过前提。
 - **存储**：单项目总占用与帧点集体积已打印；超过 3 GB 有书面理由；不存在第三个图像目录、不存在第三套渲染帧、不存在为问题切的图。
+- **D0（2.2.0 候选）**：每个 shot 的首帧、尾帧、事件帧已列入抽检清单并逐对比对；结果记 `pass | fail | not_run` 之一；`fail` 时已归因到具体非确定源并整轮重跑；`max_diff_allowed` 若大于 0 已写明理由且未超过 1。**D0 的 `pass` 只证明可复现，不证明画面正确，也不等于 Q0 或技术通过。**
 - **Q0**：建好的环境/相机与源视频逐帧对照；颜色/材质/纹理差异不报错。可比较场景尺寸/形状比例/相对间距按 5% 项目目标；有依据的隐藏细节预测可以 `pass_with_predictions`，但须披露。
 - **Q1**：指定 L3 角色动作与源视频逐帧对照；检查剪影/姿态/位置/朝向/时序/接触/遮挡，不套用场景 5% 公式。
 - **技术/交付门**：`references/frame-audit.md` 中 T1–T5 独立执行；`tools/frame_audit.py` 仅覆盖 T3/T5 的说明子集，不是全自动视觉审核。
@@ -222,18 +302,33 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 4. 包内多文件（meta、报告、子文件夹、`.blend1`）、blend 是快捷方式/备份。
 5. 片尾最后一秒存在黑帧。
 6. 人物漂浮、穿模、抽动、后段静止。
-7. **碰撞/接触未过**：全帧网格越墙/穿地，或支撑脚/掌面在接触窗内滑移超该镜头、该窗口的容差；"目标高度不变"不算接触正确。S02 的 5 mm 是支撑相相邻帧水平位移，整段 CV 5% 是另一统计量；循环步态的 ±5% 是后退位移均匀性；逐镜 `2σ` 是测量不确定度传播出的距离容差。三者不得互换或合并成全局默认值；证据不足以确定窗口容差时标 `unknown` 并阻断该接触项验收。
+7. **碰撞/接触未过**：全帧网格越墙/穿地，或支撑脚/掌面在接触窗内滑移超该镜头、该窗口的容差；"目标高度不变"不算接触正确。S02 的 5 mm 是支撑相相邻帧水平位移，整段 CV 5% 是另一统计量；循环步态的 ±5% 是后退位移均匀性；逐镜 `2σ` 是测量不确定度传播出的距离容差。四者（5 mm 位移、CV 5%、循环 ±5%、逐镜 `2σ`）不得互换或合并成全局默认值；证据不足以确定窗口容差时标 `unknown` 并阻断该接触项验收。
 8. **把技术项当视觉验收**：用帧数、哈希、`action_slot`、全幅亮度均值、包格式审计替代画面/动作/空间验收。
 9. 用"AI 生成"或"时间不够"解释对齐偏差。
 10. 代用户声明视觉通过、代填飞书状态。
 11. **把预测伪装成视频实测**；遗漏可见且影响场景关系的重要资产却不说明；对场景度量不记录方法/依据/预测状态。绝对米制不是要求。
 12. **跨镜相机/场景比例有冲突却取平均掩盖**；全片只用一个接触容差。
-13. **拆帧出现第三套图像**：按镜头分目录的帧图、`overlays/`、`boards/`、`thumbs/`、为某个问题切的裁剪图/标注图；或同一镜头的渲染帧存在多套副本、逐帧对比 PNG 未编码成 mp4。命中即按 `references/frame-package.md` 重建。
+13. **拆帧出现第三套图像**：按镜头分目录的帧图、`overlays/`、`boards/`、`thumbs/`、为某个问题切的裁剪图/标注图；或同一镜头的渲染帧存在多套副本、逐帧对比 PNG 未编码成 mp4。命中即按 `references/frame-package.md` 重建。**正式例外（2.4.0）**：WeKnora 每视频知识库里的全帧检索副本（与 `all-frames` 同字节、逐帧绑定 SHA，只检索不测量）与选帧用联系表（选定后可删、不得作证据），见 `references/frame-vector-keyframe.md` §3/§8。
+14. **AI 生成的几何缺溯源**：没有 `whitebox_source`（或与交接 JSON `models[]` 不一致）、没有 `mesh_file_sha256`、或 `scale_source` 写 `relative_only` 却用于米制尺寸/体积结论；以及**许可证未核或结论为 `deny` 仍用于生产**。命中即从交付包移除该几何。
+15. **用"可复现"冒充"正确"**：D0 通过被写成 Q0 通过、技术通过或视觉通过；或连续出现差异却不归因、直接重渲覆盖。命中即按红线 8 处理。
+
+## 7.5 ComfyUI 执行通道（候选，2.3 提案）
+
+**性质：候选通道，不覆盖任何验收原件、不改变 Q0/Q1 职责、不产生视觉通过；启用前需用户批准。** 详见 `references/comfyui-pipeline.md`。
+
+- **2.4.0 更正**：节点包实际位于 `D:\comfyUI\ComfyUI_Intel_XPU\ComfyUI\custom_nodes\whitebox3d`，共 **18** 个节点（含 `WBSanitizeKeypoints`）。下列"关键帧选择（embedding+k-center）"即 `WBKeyframes`，**已被 `references/frame-vector-keyframe.md` 取代，不再接进生产**；关键帧一律由 Agent 结合知识库向量判定（FV-09），ComfyUI 侧读本地向量缓存 `vec-cache/`。
+
+- **能跑什么**：帧包、切点、几何 `detect/measure/rectify`、关键帧选择（embedding+k-center）、COLMAP(CPU)、prefab 建场景+Blender 导入、Blender headless 渲染、逐帧差异、灯光签名/对比、相机计划校验与落地、台账/审前/D0 校验 —— 共 17 个「3D白膜节点」，位于 `D:\3D-test\custom_nodes\whitebox3d`；参考图 `workflows/whitebox_full.v3.json`（整链 25 节点）、`whitebox_camera_test.v4.json`。
+- **不能跑什么**：Q0/Q1 视觉判定、`visual_pass`、台账裁决、角色 L3 打键、许可卡/交付说明（清单见 `D:\3D-test\不能接入ComfyUI的模块清单-20261202.md`）。
+- **等价要求**：节点输出必须落盘并进 `manifest.jsonl`/`diagnostics.jsonl`；提交前用 `tools/pipeline_lock.py` 锁版本（规格/工作流/脚本/模型/Blender/ComfyUI），漂移即拒绝运行；**节点跑成功 ≠ 验收通过**（红线 8/15 照旧）。
+- **实测**：整链 25 节点 **104.7 s**（含 MoGe/SAM3/SDPose）；相机+校验 9 节点 **10.1 s**；关键帧 230→14；COLMAP 28 帧→16 registered / 均值重投影 **1.087 px**。
+- **已知坑**：有副作用的节点必须 `OUTPUT_NODE=True`（否则静默不执行还报 success）；字符串传路径不建立执行顺序，需可选 `IMAGE` 输入连依赖边；`light_probe` compare 用 exit 1 表示判定不通过；Blender 5.x 用 slotted action（无 `action.fcurves`）。
 
 ## 8. 参考文件
 
 按需加载（条件 → 文件）：
 
+- **拆帧第一步（全帧向量入库 → 关键帧选取、本地向量缓存、以文/以帧搜帧）** → `references/frame-vector-keyframe.md`；工具 `tools/wb_kb_ingest.py`、`tools/wb_vec_cache.py`、`tools/wb_vec_query.py`、`tools/wb_keyframe_candidates.py`、`tools/wb_keyframe_commit.py`（环境 `tools/wb_env.py` + `templates/wb-env.example.json`、视频 `templates/wb-video.example.json`）。
 - **拆帧契约（两点集/问题清单/存储上限）** → `references/frame-package.md`；工具 `tools/prepare_measurement_package.py`、`tools/frame_issue_ref.py`；表格模板 `templates/keyframe-survey.md`、`templates/full-frame-index.md`、`templates/issue-ledger.md`。
 - 默认测绘方法/5%口径 → `references/measurement-work-package.md`。
 - 几何/位置/角度精细化（消失点、单视图度量、平面整流、尺度锚点）→ `references/video-to-geometry.md`；工具 `tools/scene_constraints.py`。
@@ -260,3 +355,11 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 - 按镜头派工、预览、正式候选与父工程 → `references/shot-handoff-practice.md`。审核中断、暂存和续审 → `references/review-journal.md`。
 - 独立盲审板、标注图等额外输入的冻结、回读与判词关联 → `references/review-evidence.md`、`tools/review_evidence.py`。
 - 旧双模块证据、动作适配及首轮研究归档 → `references/production-frame-contract.md`、`references/l3-motion-adapter.md`、`references/research-20261118.md`。
+
+- **要查"同条件跑两遍是否一致"/跑 D0 → `references/determinism-gate.md`；工具 `tools/render_determinism_check.py`。**
+- **要判接触/滑移/漂浮，或要拆 root_xz 与 lift → `references/contact-proxy-and-lift.md`。**
+- **要用文字或图片生成场景/道具白模 → `references/ai-geometry-production.md`（AG-01…AG-12 为候选规则）；背景与边界 → `references/ai-geometry-research-20261130.md`。**
+- **要把一次失败写成可回归的记录、或维护跨项目签名索引与规则状态 → `references/failure-record.md`、`references/signature-index.json`、`templates/failure-record.md`。**
+- **任何"这个数该是多少 / 这个流程该怎么走"的问题 → `references/decision-register.md`（每个议题只有一个现行答案，附废止清单与编号消歧）。冲突时以它为准。**
+- **要把知识库（WeKnora）与仓库对齐、或上传/巡检 → `references/knowledge-governance.md`（三代混存的处置、先删后传、SHA 回读、巡检四项）。**
+- **要把可计算环节放进 ComfyUI 一张工作流跑（候选通道，需用户批准）→ `references/comfyui-pipeline.md`（17 个「3D白膜节点」、可跑/不可跑清单、锁版本与证据要求、已知坑）。**

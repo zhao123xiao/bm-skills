@@ -1,0 +1,31 @@
+# bm-skills 2.6.0
+
+本仓库发行 Codex/Claude Code 可读取的 bm-skills 白模生产技能、工作流协议、验证脚本和 RTX 3060 适配入口。只包含 skill 文件和机器无关的示例；不包含视频、客户文件、L3 Blend、模型权重、令牌或可恢复任务输入。
+
+## 安装
+
+把此仓库克隆到目标 Agent 的技能目录下并确保技能目录名为 `bm-skills`，或取得 Release 中 `bm-skills-2.6.0.zip`，解压后运行：
+
+```powershell
+py -3.12 .\bm-skills\tools\verify_install.py .\bm-skills
+py -3.12 -B -m unittest discover -s .\bm-skills\tools\tests -v
+```
+
+若本机实际 GPU 是 RTX 3060，在开始改 ComfyUI/装模型前运行 `tools/rtx3060/Read-AdaptationPrompt.ps1`。脚本首先盘点 GPU；只在确认 3060 时显示 `PROMPT_3060_SELF_ADAPTATION.md`。主机须按任务明确选择任务包 worker 或 production-host；未经明确授权不能互相升级。完整实际兼容性须在 RTX 3060 主机与其指定 L3 上复测。
+
+## 当前业务规则
+
+- 资产与场景允许简化装饰细节，但须保持可见几何、关键支撑/空隙、位置/朝向、遮挡关系及受光/投影结果；不还原物体本色/灯光色。
+- 可比较尺寸/比例/距离逐项 `≤5%`，包含恰好 `5.00%`；单项超标不可被整体平均抵消。证据不足记 unknown，不虚构精度。
+- 场景清单先于建模；全帧/同镜核对相机和可见光影；Q0 在角色/L3 前；Q1 与用户视觉签收分开。
+- 最终交付白模视频、原片/白模对比视频、可重新渲染的 `.blend`。来源/测绘/审核标签只在内部知识库。客户来料可按获准范围调用云 API，不推定其素材已授权训练。
+
+## 远程 WeKnora
+
+此用户环境的 HTTPS 域名提供 WeKnora 原生只读 MCP 示例配置 `tools/rtx3060/weknora-mcp.example.json`：限于经验库 ID `cc59c799-a707-4494-b265-a0296b7ec2d5`、只开放 `list_knowledge_bases`、`search_knowledge`、`grep_chunks`、`list_documents`、`read_document`。MCP token **不随仓库提供**。RTX 3060 上的 Claude Code 可用 `Configure-WeKnoraMcp.ps1` 将管理员通过安全渠道单独交付的只读令牌使用 Windows CurrentUser DPAPI 保存并注册 user-scope endpoint。其它客户端必须按其本机安全 credential 机制配置。管理 token、个人登录密码、截图、MCP 凭据不可提交。
+
+`tools/weknora_domain.py` 供获准的读写型 REST 接入；每次必需同时提供经验证的 KB ID 与名称、只从本地 token 文件读取 Bearer、强制 HTTPS/loopback、拒绝重定向，并在 read 时核实文件归属目标库。它不会提供该主机的 embedding 模型、数据库或 GPU。不能将远端数据库映射到笔记本。
+
+## 证据与限制
+
+当前版本已实际检查域名 TLS/API、用户登录、KB 身份、远程 search/read 回读和独立只读 MCP 调用。测试夹具不是生产视频验收。开放词汇/SAM/超分仍以相应的已知片/盲测回执为限，不宣称新片泛化、项目全体资产 5% 通过或 L3 成品已通过。
