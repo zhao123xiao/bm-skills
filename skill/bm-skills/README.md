@@ -1,14 +1,16 @@
-# bm-skills 2.6.0
+# bm-skills 2.6.1
 
 本仓库发行 Codex/Claude Code 可读取的 bm-skills 白模生产技能、工作流协议、验证脚本和 RTX 3060 适配入口。只包含 skill 文件和机器无关的示例；不包含视频、客户文件、L3 Blend、模型权重、令牌或可恢复任务输入。
 
+[安装 whitebox3d 制作节点并验证（Windows/3060）](comfyui/README.md)。如果只跑动作 worker 的诊断包，不需要该插件。
+
 ## 安装
 
-把此仓库克隆到目标 Agent 的技能目录下并确保技能目录名为 `bm-skills`，或取得 Release 中 `bm-skills-2.6.0.zip`，解压后运行：
+克隆仓库后，技能根在 `skill/bm-skills`（不是仓库根）。若使用 Release 中的 `bm-skills-2.6.1.zip`，解压得到的 `bm-skills` 就是技能根。进入技能根后验证：
 
 ```powershell
-py -3.12 .\bm-skills\tools\verify_install.py .\bm-skills
-py -3.12 -B -m unittest discover -s .\bm-skills\tools\tests -v
+py -3 -B .\tools\verify_install.py
+py -3 -B -m unittest discover -s .\tools\tests -v
 ```
 
 若本机实际 GPU 是 RTX 3060，在开始改 ComfyUI/装模型前运行 `tools/rtx3060/Read-AdaptationPrompt.ps1`。脚本首先盘点 GPU；只在确认 3060 时显示 `PROMPT_3060_SELF_ADAPTATION.md`。主机须按任务明确选择任务包 worker 或 production-host；未经明确授权不能互相升级。完整实际兼容性须在 RTX 3060 主机与其指定 L3 上复测。

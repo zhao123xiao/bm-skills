@@ -80,3 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-Adaptat
 ```
 
 只有脚本当场识别到真实 NVIDIA RTX 3060 才会输出自适配提示词；该行为不执行模型。Claude Code endpoint 配置脚本解析可静态检查；真实笔记本联通必须由 RTX 3060 用户安全取得只读 MCP token 后在该设备上运行 `Configure-WeKnoraMcp.ps1`，并用 `/mcp`/目标知识检索回执确认，不能由本机模拟冒充。`Get-WeKnoraHeaders.ps1` 的 DPAPI 路径可用无意义测试 token 在 Windows 隔离临时目录回归，不接入远端。用户令牌、实际源视频、Blend 工程、隐藏密钥和客户数据不得用于测试。
+
+## 2.6.1 whitebox3d 换机安装回归
+
+见 [whitebox3d 安装/复测说明](comfyui/README.md)。先验证包，再授权联接并重启本机 ComfyUI，执行 `python comfyui/verify_whitebox3d.py --port 8188 --smoke`。核对的是 20 个注册名、便携版标记、真实提示词执行和独立合成测试产物；不能据此声称动作/显卡/L3 验证通过。

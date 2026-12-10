@@ -5,7 +5,9 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 # bm-skills：白模视频制作全流程
 
-> **当前正式版本 2.6.0（2026-12-09）**：补齐用户确认的项目规则快照、将可比较尺寸容差明确为逐项 `≤5%`（恰好 5.00% 通过），测绘审核器共用严格边界算术，并新增 RTX 3060 硬件识别/自适配提示词及带 TLS、重定向阻断、库 ID 精确检查的 WeKnora HTTPS 接入工具。开放词汇 / SAM 分割与增强仍为隔离试验，不升级为开放域生产验收。
+> **当前正式版本 2.6.1（2026-12-10）**：随包发布便携 whitebox3d 0.3.1（20 个节点），见 `comfyui/README.md`。仅动作 worker 不依赖本插件。
+>
+> **2.6.0（2026-12-09）**：补齐用户确认的项目规则快照、将可比较尺寸容差明确为逐项 `≤5%`（恰好 5.00% 通过），测绘审核器共用严格边界算术，并新增 RTX 3060 硬件识别/自适配提示词及带 TLS、重定向阻断、库 ID 精确检查的 WeKnora HTTPS 接入工具。开放词汇 / SAM 分割与增强仍为隔离试验，不升级为开放域生产验收。
 
 
 你是**制作代理**。用户已授权你完成拆镜、场景、相机、L3 动作、渲染与技术检查，不需要逐阶段等待确认；但**最终逐镜视觉审核只能由用户做出**，你不得代签"视觉合格"。
@@ -316,9 +318,8 @@ py -3.12 tools/render_determinism_check.py det/a.png det/b.png --max-diff 0
 
 **性质：候选通道，不覆盖任何验收原件、不改变 Q0/Q1 职责、不产生视觉通过；启用前需用户批准。** 详见 `references/comfyui-pipeline.md`。
 
-- **2.4.0 更正**：节点包实际位于 `D:\comfyUI\ComfyUI_Intel_XPU\ComfyUI\custom_nodes\whitebox3d`，共 **18** 个节点（含 `WBSanitizeKeypoints`）。下列"关键帧选择（embedding+k-center）"即 `WBKeyframes`，**已被 `references/frame-vector-keyframe.md` 取代，不再接进生产**；关键帧一律由 Agent 结合知识库向量判定（FV-09），ComfyUI 侧读本地向量缓存 `vec-cache/`。
-
-- **能跑什么**：帧包、切点、几何 `detect/measure/rectify`、关键帧选择（embedding+k-center）、COLMAP(CPU)、prefab 建场景+Blender 导入、Blender headless 渲染、逐帧差异、灯光签名/对比、相机计划校验与落地、台账/审前/D0 校验 —— 共 17 个「3D白膜节点」，位于 `D:\3D-test\custom_nodes\whitebox3d`；参考图 `workflows/whitebox_full.v3.json`（整链 25 节点）、`whitebox_camera_test.v4.json`。
+- **可安装源码**：`comfyui/whitebox3d`（0.3.1，20 个注册名），见 [从干净检出安装与实跑核验](comfyui/README.md)。不再按制作机绝对路径找历史 17/18 节点包。3060 默认动作 worker 不安装；用户授权的制作主机按需安装。
+- **能跑什么**：帧包、切点、几何约束、向量缓存/查询、COLMAP（CPU）、prefab/Blender、逐帧差异、灯光、相机与台账校验等。`WBKeyframes` 仅为旧图保留；生产关键帧由 Agent 按 `references/frame-vector-keyframe.md`（FV-09）判定。
 - **不能跑什么**：Q0/Q1 视觉判定、`visual_pass`、台账裁决、角色 L3 打键、许可卡/交付说明（清单见 `D:\3D-test\不能接入ComfyUI的模块清单-20261202.md`）。
 - **等价要求**：节点输出必须落盘并进 `manifest.jsonl`/`diagnostics.jsonl`；提交前用 `tools/pipeline_lock.py` 锁版本（规格/工作流/脚本/模型/Blender/ComfyUI），漂移即拒绝运行；**节点跑成功 ≠ 验收通过**（红线 8/15 照旧）。
 - **实测**：整链 25 节点 **104.7 s**（含 MoGe/SAM3/SDPose）；相机+校验 9 节点 **10.1 s**；关键帧 230→14；COLMAP 28 帧→16 registered / 均值重投影 **1.087 px**。

@@ -1,0 +1,4 @@
+# The skill stamp and ZIP verify exact bytes, including existing CRLF payloads.
+skill/bm-skills/** -text
+skill/*.zip binary
+skill/*.zip.sha256 text eol=lf

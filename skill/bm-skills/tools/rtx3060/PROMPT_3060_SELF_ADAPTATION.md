@@ -10,6 +10,8 @@
 - **production_host_mode**：只有用户明确指定此笔记本为本项目主制作机，并授权修改该工程时启用完整流程。按下方全部步骤先测绘、做场景清单和 Q0，再开始角色/L3。使用版本化副本，保留输入和输出哈希，不在源 `.blend` 上直接试错。
 - 角色未明确时向用户/任务发起方澄清；有可逆的硬件检查可先做。不得擅自把 worker mode 升为 production mode。
 
+**不要寻找历史的“18 节点原包”。** `worker_mode` 的动作 smoke/observe 用任务包的 `bm3060`，不能因缺少 whitebox3d 而阻塞；需要 WB 制作节点的授权主机从当前 Git 检出或完整 2.6.1 ZIP 的 `comfyui/README.md` 安装。重启后运行 `comfyui/verify_whitebox3d.py --port <本机端口> --smoke`；20 节点注册、实跑和 CUDA/L3 验证是三件不同的事。
+
 ## 1. 第一次运行只读盘点
 
 在安装/下载/运行模型前，给出盘点结果：Windows 版本/架构、RTX 名称与显存（`nvidia-smi`）、驱动与 CUDA runtime、Python 解释器、ComfyUI 根目录/版本/启动方式/插件、显存和可用磁盘、网络代理、Blender 安装/版本、原始 L3 `.blend` 路径与 SHA、工程目录/媒体信息。秘密绝不输出。

@@ -1,0 +1,16 @@
+{
+  "scene": "synthetic-wall",
+  "units": "m",
+  "assets": [
+    {
+      "id": "demo-wall",
+      "prefab": "wall",
+      "params": {
+        "length_m": 2.0,
+        "height_m": 1.5,
+        "thickness_m": 0.1
+      },
+      "params_source": "assumed"
+    }
+  ]
+}
