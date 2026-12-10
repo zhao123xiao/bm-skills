@@ -1,6 +1,6 @@
 # bm-skills
 
-> **Current whitebox production Skill: 2.6.1.** The MCP/Python distribution version in `pyproject.toml` is tracked separately and is not changed by a Skill-only release. Versioned package: [`skill/bm-skills-2.6.1.zip`](skill/bm-skills-2.6.1.zip) with SHA-256 in [`skill/bm-skills-2.6.1.zip.sha256`](skill/bm-skills-2.6.1.zip.sha256). The root `skill/bm-skills/` directory and compatibility alias `skill/bm-skills.zip` contain the same current Skill.
+> **Current whitebox production Skill: 2.6.2.** The MCP/Python distribution version in `pyproject.toml` is tracked separately and is not changed by a Skill-only release. Versioned package: [`skill/bm-skills-2.6.2.zip`](skill/bm-skills-2.6.2.zip) with SHA-256 in [`skill/bm-skills-2.6.2.zip.sha256`](skill/bm-skills-2.6.2.zip.sha256). The root `skill/bm-skills/` directory and compatibility alias `skill/bm-skills.zip` contain the same current Skill.
 
 白模（whitebox / blockout）视频工作流：参考视频 → **资产测绘（尺寸/面积/体积/站位/锚/误差）** → 可编辑 Blender 工程 → 渲染 → 三方技术审计 → 打包交付。
 
@@ -67,7 +67,7 @@ measurement/
 
 契约与 Plan JSON 见 `skill/bm-skills/references/pipeline.md`；**资产测绘**见 `asset-survey.md` 与 `asset-survey-contract.md`（AS-01…AS-30，`tools/as_validate.py`）；镜头构图判据见 `shot-grammar.md`；多 Scene/多机位见 `multicam-edit.md`；AI全帧视觉流程见 `ai-frame-review.md`；已知问题/外部证据/WeKnora 对齐见 `known-issues-and-research-20261120.md`；常见坑（71 条）见 `pitfalls.md`；交付清单见 `delivery-checklist.md`。
 
-版本与变更：当前白模 Skill 为 **2.6.1**（见 `skill/bm-skills/VERSION.json`）；Python/MCP 工具包版本由 `pyproject.toml` 与 MCP `serverInfo` 独立管理。
+版本与变更：当前白模 Skill 为 **2.6.2**（见 `skill/bm-skills/VERSION.json`）；Python/MCP 工具包版本由 `pyproject.toml` 与 MCP `serverInfo` 独立管理。
 
 ## 安全与证据
 

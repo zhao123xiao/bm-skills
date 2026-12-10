@@ -1,12 +1,14 @@
-# bm-skills 2.6.1
+# bm-skills 2.6.2
 
 本仓库发行 Codex/Claude Code 可读取的 bm-skills 白模生产技能、工作流协议、验证脚本和 RTX 3060 适配入口。只包含 skill 文件和机器无关的示例；不包含视频、客户文件、L3 Blend、模型权重、令牌或可恢复任务输入。
 
 [安装 whitebox3d 制作节点并验证（Windows/3060）](comfyui/README.md)。如果只跑动作 worker 的诊断包，不需要该插件。
 
+[3060 单帧原图写入 / 占位描述与真实向量核验](tools/frame_write/README.md)（独立 ZIP 即可执行）。
+
 ## 安装
 
-克隆仓库后，技能根在 `skill/bm-skills`（不是仓库根）。若使用 Release 中的 `bm-skills-2.6.1.zip`，解压得到的 `bm-skills` 就是技能根。进入技能根后验证：
+克隆仓库后，技能根在 `skill/bm-skills`（不是仓库根）。若使用 Release 中的 `bm-skills-2.6.2.zip`，解压得到的 `bm-skills` 就是技能根。进入技能根后验证：
 
 ```powershell
 py -3 -B .\tools\verify_install.py

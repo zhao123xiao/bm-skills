@@ -12,7 +12,7 @@ import argparse, json, re, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL = "whitebox-label-stub"
-MARK = re.compile(r"<<WB_LABEL:([^<>]{1,200})>>")
+MARK = re.compile(r"<<WB_LABEL:([^<>\r\n]{1,200})>>")
 STATS = {"requests": 0, "labeled": 0, "unlabeled": 0}
 
 
@@ -24,8 +24,12 @@ def extract_label(body):
             texts.append(c)
         elif isinstance(c, list):
             texts += [p.get("text", "") for p in c if isinstance(p, dict) and p.get("type") == "text"]
-    hit = MARK.search("\n".join(texts))
-    return hit.group(1).strip() if hit else None
+    prompt = "\n".join(t for t in texts if isinstance(t, str))
+    hits = MARK.findall(prompt)
+    # Content may repeat the same marker, but absent, malformed or conflicting markers are not a label.
+    if not hits or len(hits) != prompt.count("<<WB_LABEL:") or len(set(hits)) != 1 or hits[0].strip() != hits[0]:
+        return None
+    return hits[0]
 
 
 class H(BaseHTTPRequestHandler):
@@ -42,7 +46,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.rstrip("/") in ("/health", ""):
-            return self._json(200, {"ok": True, "model": MODEL, **STATS})
+            return self._json(200, {"ok": True, "model": MODEL, "marker_policy": "reject_invalid", **STATS})
         if self.path.rstrip("/") in ("/v1/models", "/models"):
             return self._json(200, {"object": "list", "data": [{"id": MODEL, "object": "model", "owned_by": "local"}]})
         return self._json(404, {"error": {"message": "not found"}})
@@ -56,12 +60,13 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return self._json(400, {"error": {"message": "bad json"}})
         STATS["requests"] += 1
-        label = extract_label(body)
-        if label:
+        label = extract_label(body) if isinstance(body, dict) else None
+        permitted = getattr(self.server, "allowed_labels", None)
+        if label and (permitted is None or label in permitted):
             STATS["labeled"] += 1
         else:
             STATS["unlabeled"] += 1
-            label = "白膜参考帧"  # 无标记时的兜底，保证 image_vector 仍可生成
+            return self._json(422, {"error": {"message": "missing, invalid or unexpected frame label"}})
         cid, now, model = "chatcmpl-" + uuid.uuid4().hex, int(time.time()), body.get("model") or MODEL
         usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         if body.get("stream"):

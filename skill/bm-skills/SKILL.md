@@ -5,7 +5,9 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 # bm-skills：白模视频制作全流程
 
-> **当前正式版本 2.6.1（2026-12-10）**：随包发布便携 whitebox3d 0.3.1（20 个节点），见 `comfyui/README.md`。仅动作 worker 不依赖本插件。
+> **当前正式版本 2.6.2（2026-12-10）**：固定 FV-03 的远端写帧路线；Git 与独立 ZIP 均带单帧客户端。**只模拟描述，不模拟图像向量**。
+>
+> **2.6.1（2026-12-10）**：随包发布便携 whitebox3d 0.3.1（20 个节点），见 `comfyui/README.md`。仅动作 worker 不依赖本插件。
 >
 > **2.6.0（2026-12-09）**：补齐用户确认的项目规则快照、将可比较尺寸容差明确为逐项 `≤5%`（恰好 5.00% 通过），测绘审核器共用严格边界算术，并新增 RTX 3060 硬件识别/自适配提示词及带 TLS、重定向阻断、库 ID 精确检查的 WeKnora HTTPS 接入工具。开放词汇 / SAM 分割与增强仍为隔离试验，不升级为开放域生产验收。
 
@@ -109,7 +111,7 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 统筹 Agent 确认镜头表后，按 `references/frame-vector-keyframe.md` §1 的固定顺序执行（2.4.0 现行默认）：
 
 1. `prepare_measurement_package.py --video <source> --shots <shots.json> --keyframes none --out <measurement-dir>`：只建全帧点集（`frames/all-frames/` 原生 JPEG q95 4:4:4），立刻 `--verify`；
-2. `wb_kb_ingest.py --config <video.json>`：全帧原图入 WeKnora（一视频一库，库名 = 视频名），每帧 1 条 2048 维 `image_vector`，验收四项全过（FV-08）；
+2. **FV-03 写帧路线**：3060 只上传原帧，WeKnora 主机用 `whitebox-label-stub` 按帧号返回固定描述，**不调用真实 VLM/LLM，不做 OCR/摘要**；只有图像向量由主机的 `qwen3-vl-embedding-2b-int8` 对原图真实计算（2048 维）。缺失或错标、路由未知、后台 LLM 富化仍开启即停止，不得回退网页默认上传。主机整片走 `tools/wb_kb_ingest.py --config <video.json>` 并按 FV-08 验收；3060 单帧复测用随包 [tools/frame_write/one_frame.py](tools/frame_write/one_frame.py) 或它的本机 MCP，按[正反例与回执](tools/frame_write/README.md)判定。此限制不覆盖后续关键帧测绘；
 3. `wb_vec_cache.py build` → `verify`：本地向量缓存（`<out_root>/<视频名>/vec-cache/`），后续 Agent 的首选入口；
 4. `wb_keyframe_candidates.py`：每镜候选 + 联系表（只读）；**Agent 看联系表判定**关键帧，写 `keyframes_selected.json`（每镜含首尾帧，理由必填，>8 帧写理由 + `transition_frames`）；
 5. `wb_keyframe_commit.py --dry-run` → 正式回写 `custom_metadata`（只写标量），自动刷新缓存索引；

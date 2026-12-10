@@ -84,3 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-Adaptat
 ## 2.6.1 whitebox3d 换机安装回归
 
 见 [whitebox3d 安装/复测说明](comfyui/README.md)。先验证包，再授权联接并重启本机 ComfyUI，执行 `python comfyui/verify_whitebox3d.py --port 8188 --smoke`。核对的是 20 个注册名、便携版标记、真实提示词执行和独立合成测试产物；不能据此声称动作/显卡/L3 验证通过。
+
+## 2.6.2 帧描述路由回归
+
+在解压出的技能根执行 `py -3 -B -m unittest discover -s tools/tests -p test_frame_caption_gate.py -v`。正例必须是原图、准确占位标签及真实图像向量；反例包括真实 VLM、背景 Wiki、错标签、缺失执行轨迹、自动 OCR 与缺少标记。操作顺序见 [3060 单帧测试](tools/frame_write/README.md)。

@@ -22,8 +22,9 @@ class Label(BaseHTTPRequestHandler):
             body=json.loads(self.rfile.read(n));texts=[]
             for m in body['messages']:
                 val=m.get('content');texts.extend([val] if isinstance(val,str) else [x.get('text','') for x in val if x.get('type')=='text'])
-            match=re.findall(r'<<WB_LABEL:([^<>\r\n]{1,180})>>','\n'.join(texts))
-            if not match or set(match)!={self.server.label}:return self.resp(422,{'error':'missing_or_wrong_marker'})
+            prompt="\n".join(texts)
+            match=re.findall(r'<<WB_LABEL:([^<>\r\n]{1,180})>>',prompt)
+            if not match or len(match)!=prompt.count("<<WB_LABEL:") or set(match)!={self.server.label}:return self.resp(422,{'error':'missing_or_wrong_marker'})
             label=match[0];cid='chatcmpl-'+uuid.uuid4().hex;model='whitebox-label-stub'
             if body.get('stream'):
                 parts=[]

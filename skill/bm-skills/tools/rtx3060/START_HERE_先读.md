@@ -1,5 +1,7 @@
 # RTX 3060 新主机适配
 
+**如果分派的是“单帧知识库写入复测”，先读 [FV-03 操作与停机条件](../frame_write/README.md)。** 用 `one_frame.py`：描述只走 `whitebox-label-stub`，图像向量由主机真实 Qwen 计算。不要用网页上传，不要把一帧任务扩为整片。
+
 动作诊断只用本任务包的 `bm3060`；不是缺少 whitebox3d 就不能运行。获准使用制作节点时见 [当前可拉取的 20 节点插件、安装与复测](../../comfyui/README.md)，不要再找历史 18 节点包。
 
 在安装、改动 ComfyUI 或下载模型前，在 Windows PowerShell 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\Read-AdaptationPrompt.ps1`。只有检测到此电脑的实际 GPU 为 RTX 3060/3060 Laptop GPU 时，脚本才会显示 `PROMPT_3060_SELF_ADAPTATION.md`。先按提示词只读盘点；默认 task-pack worker 模式，不得擅自升级为主制作机。用户没有给此机授权的 L3 时不得猜骨架或宣称完成接入。

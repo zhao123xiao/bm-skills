@@ -48,6 +48,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import wb_env as wbenv        # noqa: E402  同目录：环境与视频配置
 import wb_label_stub as stub  # noqa: E402  同目录：占位视觉模型
+from frame_write.caption_gate import check_kb as check_caption_kb  # noqa: E402
 
 SEP = "\x1f"
 UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
@@ -240,21 +241,38 @@ def embed_text(text, tok):
 
 
 # ---------------------------------------------------------------- 占位模型 / 服务 / 知识库
+def pinned_stub_url():
+    url = ENV["stub_base_url_from_app"].format(port=STUB_PORT)
+    # This tool runs on the WeKnora host. A remote/cloud caption endpoint is never an alternative.
+    if STUB_NAME != stub.MODEL or url not in {f"http://{h}:{STUB_PORT}/v1" for h in ("host.docker.internal", "localhost", "127.0.0.1")}:
+        raise SystemExit("FV-03: 未核实的本机占位模型/端点，拒绝写帧")
+    return url
+
+
 def find_stub_model(tok):
+    expected = pinned_stub_url()
     st, j = api("GET", "/api/v1/models", tok)
+    if st != 200:
+        raise SystemExit(f"FV-03: 无法核对已登记模型，HTTP {st}")
     models = j.get("data") or []
     if isinstance(models, dict):
         models = models.get("items") or models.get("models") or []
-    for m in models:
-        if m.get("name") == STUB_NAME and m.get("type") in ("VLLM", "VLM"):
-            return m.get("id")
-    return None
+    matches = [m for m in models if m.get("name") == STUB_NAME and m.get("type") in ("VLLM", "VLM")]
+    if not matches:
+        return None
+    if len(matches) != 1 or not matches[0].get("id"):
+        raise SystemExit("FV-03: 占位模型注册不唯一，拒绝写帧")
+    m = matches[0]
+    if ((m.get("parameters") or {}).get("base_url") or "").rstrip("/") != expected:
+        raise SystemExit("FV-03: 占位模型名称匹配但端点未核实，拒绝写帧")
+    return m["id"]
 
 
 def register_stub_model(tok):
+    expected = pinned_stub_url()
     body = {"name": STUB_NAME, "display_name": STUB_NAME, "type": "VLLM", "source": "remote",
             "description": "白模全帧入库用的本地占位视觉模型：不调用 LLM，回显 <<WB_LABEL:...>>（tools/wb_label_stub.py）",
-            "parameters": {"base_url": ENV["stub_base_url_from_app"].format(port=STUB_PORT), "api_key": "local-stub",
+            "parameters": {"base_url": expected, "api_key": "local-stub",
                            "provider": "generic", "interface_type": "openai", "supports_vision": True}}
     st, j = api("POST", "/api/v1/models", tok, body=body)
     if st not in (200, 201) or not (j.get("data") or {}).get("id"):
@@ -267,16 +285,17 @@ def stub_health():
         return json.loads(r.read())
 
 
-def start_stub():
+def start_stub(allowed_labels):
     """返回 (server 或 None, 启动时的统计)。端口已有本服务在跑就直接复用。"""
     try:
         h = stub_health()
-        if h.get("model") != STUB_NAME:
+        if h.get("model") != STUB_NAME or h.get("marker_policy") != "reject_invalid":
             raise SystemExit(f"端口 {STUB_PORT} 被其他服务占用，停止")
         return None, h
     except OSError:
         pass
     srv = ThreadingHTTPServer(("127.0.0.1", STUB_PORT), stub.H)
+    srv.allowed_labels = frozenset(allowed_labels)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     time.sleep(0.3)
     return srv, stub_health()
@@ -355,7 +374,7 @@ def delete_docs(tok, kids, timeout_s=180):
 
 def upload_round(tok, kb, stub_id, todo):
     """起占位服务 → 上传 → 停服务；返回本轮占位服务统计。"""
-    srv, h0 = start_stub()
+    srv, h0 = start_stub({f["label"] for f in todo})
     try:
         run_uploads(tok, kb, stub_id, todo)
     finally:
@@ -375,7 +394,8 @@ def upload(tok, kb, f, stub_id):
             "pipeline": "wb_kb_ingest"}
     pc = {"enable_multimodel": True, "image_pipeline": "default",
           "image_pipeline_params": {"default.ocr_enabled": False, "default.caption_enabled": True},
-          "image_vector_enabled": True, "summary_enabled": False,
+          "image_vector_enabled": True, "summary_enabled": False, "graph_enabled": False,
+          "question_generation_config": {"enabled": False},
           "vlm_config": {"enabled": True, "model_id": stub_id, "description_language": "Chinese",
                          "custom_instructions": "忽略图片内容，只输出这一行文字：" + label + " <<WB_LABEL:" + label + ">>"}}
     suffix = Path(f["file"]).suffix
@@ -494,6 +514,8 @@ def main():
     tok = wk_token()
     stub_id = find_stub_model(tok)
     if not stub_id:
+        if a.verify_only:
+            raise SystemExit("FV-03: 未登记占位模型，verify-only 不写入")
         if a.dry_run:
             print("· 占位模型未登记（正式运行时会登记）")
         else:
@@ -512,6 +534,11 @@ def main():
         print(f"✓ 知识库 id={kb}")
     if not UUID_RE.match(kb):
         raise RuntimeError("知识库 id 格式异常")
+
+    st, detail = api("GET", "/api/v1/knowledge-bases/" + kb, tok)
+    if st != 200:
+        raise SystemExit(f"FV-03: 无法读取片库配置 (HTTP {st})；未执行写帧")
+    check_caption_kb(detail.get("data") or {}, kb, VIDEO_NAME, int(TENANT), EMBED_MODEL_ID)
 
     existing = existing_docs(kb)
     has_vec = frames_with_vector(kb)
