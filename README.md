@@ -19,6 +19,8 @@ py -3 .\skill\bm-skills\comfyui\verify_whitebox3d.py --port 8188 --smoke
 
 首次克隆也可用同一组安装/复测命令。旧 Git for Windows 检出即使拉取成功，仍可能保留老文件的 CRLF 换行，导致严格的包摘要校验失败。上面的 Git 专用入口先逐文件核对 HEAD，只恢复可证明是纯 LF→CRLF 转换的普通文件，保留真正的改动（有改动、缺文件或有多余文件就停止，建议另作干净克隆，不要 reset/clean）。不打算改动时，可先单独运行 `py -3 .\scripts\install_whitebox3d.py` 仅读核验。校验通过才创建目录联接。安装后通常只需 pull、重启、复测。用 Release ZIP 则不经过 Git 换行转换，直接按[包内安装说明](skill/bm-skills/comfyui/README.md)即可。
 
+**远端原帧写入：** [3060 单帧上传与 2048 维图像向量回读（CLI / 本机 MCP）](scripts/frame_write/README.md)。此入口用于获授权的片库；不要使用只读规则 MCP，也不要将模型端口或数据库暴露给笔记本。
+
 ## 目录
 
 - `skill/bm-skills/`：可安装 Skill（`SKILL.md` + references + JSON Schemas + tools + `CHANGELOG.md`）。
