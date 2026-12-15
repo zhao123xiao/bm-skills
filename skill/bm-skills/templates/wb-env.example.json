@@ -1,5 +1,5 @@
 {
-  "_comment": "白模拆帧第一步的本机环境。复制到 ~/.bm-skills/wb-env.json 或用 --env 指定；只写令牌文件路径，不写令牌本身。未知键会被拒绝。",
+  "_comment": "仅用于 host 模式。API 模式见 bm-weknora.env.example。白模拆帧第一步的本机环境。复制到 ~/.bm-skills/wb-env.json 或用 --env 指定；只写令牌文件路径，不写令牌本身。未知键会被拒绝。",
   "weknora_base": "http://127.0.0.1:8080",
   "tenant_id": "10001",
   "weknora_token_file": "~/.xiaoxiao/weknora-token",

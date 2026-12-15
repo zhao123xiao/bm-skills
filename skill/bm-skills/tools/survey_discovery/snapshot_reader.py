@@ -26,6 +26,8 @@ def compare(src, ff, idx, vectors, dbrows, texts, keyframes, dim, cosine=.9999, 
     need(set(dbrows)=={r['canonical_frame'] for r in result},'EXTRA_OR_MISSING_DB_FRAMES');return result,floor
 
 def snapshot(ing,vc,source,frame_manifest,out):
+    if getattr(ing,'remote',None) is not None:
+        need(False, 'HOST_ONLY_SURVEY_TEXT_SNAPSHOT')
     # Use the existing skill's protected, already configured client. No re-embedding or writes.
     meta,V,idx=vc.load();b=str(uuid.UUID(ing.kb_id_by_name()));need(b==meta['kb_id'],'WRONG_KB');h,*ff=[json.loads(l) for l in frame_manifest.read_text('utf-8-sig').splitlines()];src=hashfile(source);need(h['source_sha256']==src and len(ff)==meta['total_frames'],'WRONG_FRAME_PACKAGE');vmap={};text={};roles={};
     # Read a consistent snapshot; base64 preserves full text, including newlines, in unaligned psql output.

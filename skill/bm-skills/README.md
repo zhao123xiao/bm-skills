@@ -1,4 +1,4 @@
-# bm-skills 2.7.0
+# bm-skills 2.8.0
 
 本仓库发行 Codex/Claude Code 可读取的 bm-skills 白模生产技能、工作流协议、验证脚本和 RTX 3060 适配入口。只包含 skill 文件和机器无关的示例；不包含视频、客户文件、L3 Blend、模型权重、令牌或可恢复任务输入。2.7.0 新增带断点校验的压缩场景状态，以及逐帧解码验证的紧凑审核帧包。
 
@@ -8,7 +8,7 @@
 
 ## 安装
 
-克隆仓库后，技能根在 `skill/bm-skills`（不是仓库根）。若使用 Release 中的 `bm-skills-2.7.0.zip`，解压得到的 `bm-skills` 就是技能根。进入技能根后验证：
+克隆仓库后，技能根在 `skill/bm-skills`（不是仓库根）。若使用 Release 中的 `bm-skills-2.8.0.zip`，解压得到的 `bm-skills` 就是技能根。进入技能根后验证：
 
 ```powershell
 py -3 -B .\tools\verify_install.py
@@ -25,6 +25,10 @@ py -3 -B -m unittest discover -s .\tools\tests -v
 - 最终交付白模视频、原片/白模对比视频、可重新渲染的 `.blend`。来源/测绘/审核标签只在内部知识库。客户来料可按获准范围调用云 API，不推定其素材已授权训练。
 
 ## 远程 WeKnora
+
+2.8.0 的视频帧工作流使用 [WeKnora API Key 接入和复测](references/weknora-api.md)。先设置 Windows 环境变量，然后通过 `tools/rtx3060/Test-WeKnora.ps1` 逐步验证。
+
+### 旧版只读 MCP 与 host 模式
 
 此用户环境的 HTTPS 域名提供 WeKnora 原生只读 MCP 示例配置 `tools/rtx3060/weknora-mcp.example.json`：限于经验库 ID `cc59c799-a707-4494-b265-a0296b7ec2d5`、只开放 `list_knowledge_bases`、`search_knowledge`、`grep_chunks`、`list_documents`、`read_document`。MCP token **不随仓库提供**。RTX 3060 上的 Claude Code 可用 `Configure-WeKnoraMcp.ps1` 将管理员通过安全渠道单独交付的只读令牌使用 Windows CurrentUser DPAPI 保存并注册 user-scope endpoint。其它客户端必须按其本机安全 credential 机制配置。管理 token、个人登录密码、截图、MCP 凭据不可提交。
 

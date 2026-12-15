@@ -5,7 +5,9 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 # bm-skills：白模视频制作全流程
 
-> **当前正式版本 2.7.0（2026-12-15）**：新增兼容 bm-scene-state/1.0 的分块压缩签名归档、断点校验、逐帧曝光摘要，以及只写一份审核面板的可选紧凑 Q0/Q1 帧包。紧凑包会在正式回读时再次解码并逐像素核验原片与候选影片；历史三目录审核包协议保持不变。新增独占准备锁、磁盘预算、盲审哈希及碰撞样本验证工具。它们只做技术校验，不批准视觉或删除既有证据。
+> **当前正式版本 2.8.0（本分支候选，等待 PR 审阅和 3060 实测）** 支持 3060 使用 WeKnora API Key 自动建库、严格写帧、检索、全量向量缓存和关键帧回写。先读[3060 接入与验收](references/weknora-api.md)。仅在收到实机回执后确认该机可用。
+>
+> **2.7.0（2026-12-15）**：新增兼容 bm-scene-state/1.0 的分块压缩签名归档、断点校验、逐帧曝光摘要，以及只写一份审核面板的可选紧凑 Q0/Q1 帧包。紧凑包会在正式回读时再次解码并逐像素核验原片与候选影片；历史三目录审核包协议保持不变。新增独占准备锁、磁盘预算、盲审哈希及碰撞样本验证工具。它们只做技术校验，不批准视觉或删除既有证据。
 >
 > **2.6.2（2026-12-10）** 固定 FV-03 远端单帧写入路线，独立 ZIP 带客户端。只模拟帧描述，图像必须通过真实向量模型。
 >
@@ -92,7 +94,9 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 ## WeKnora 远程域名接入
 
-本项目在 WeKnora HTTPS 域名发布了原生只读 MCP endpoint，限于 BM 经验库；3060 Claude Code 本机注册脚本使用 DPAPI 凭据。获准的 REST 工具走 HTTPS API；不通过公网暴露数据库。`tools/weknora_domain.py` 支持显式知识库限定的 `check/search/list/read/upload`；使用本机独立令牌文件，拒绝远程明文 HTTP 和重定向。测绘 Qwen embedding / 向量缓存若还依赖本机 embedding 端点、Docker/SQL，则远端域名可访问不代表该测绘子阶段已具备；没有受支持回执就标 blocked，不绕过公网安全边界。Windows RTX 3060 自适配说明见 `tools/rtx3060/PROMPT_3060_SELF_ADAPTATION.md`，只有检测到 RTX 3060 才由 `Read-AdaptationPrompt.ps1` 自动读取。
+视频任务设置 `BM_WEKNORA_MODE=api`，每个项目使用独立标签模型名，逐帧验证回执。主机提供真实图像向量和分页导出。客户端无需本地 embedding、rerank、数据库或 Docker。先按[API 使用说明](references/weknora-api.md)运行单帧，再按任务授权进入全片。
+
+以下为旧 host 与只读 MCP 路径。本项目在 WeKnora HTTPS 域名发布了原生只读 MCP endpoint，限于 BM 经验库；3060 Claude Code 本机注册脚本使用 DPAPI 凭据。获准的 REST 工具走 HTTPS API；不通过公网暴露数据库。`tools/weknora_domain.py` 支持显式知识库限定的 `check/search/list/read/upload`；使用本机独立令牌文件，拒绝远程明文 HTTP 和重定向。测绘 Qwen embedding / 向量缓存若还依赖本机 embedding 端点、Docker/SQL，则远端域名可访问不代表该测绘子阶段已具备；没有受支持回执就标 blocked，不绕过公网安全边界。Windows RTX 3060 自适配说明见 `tools/rtx3060/PROMPT_3060_SELF_ADAPTATION.md`，只有检测到 RTX 3060 才由 `Read-AdaptationPrompt.ps1` 自动读取。
 
 ## 4. 流程
 

@@ -1,4 +1,4 @@
-"""白模拆帧第一步 · 向量查询（只读）：用本地向量缓存以文搜帧、以帧搜帧，agent 先查这里再决定要不要看图。
+"""白模拆帧第一步 · 向量查询（只读）：API 模式使用服务端排序和 --image。host 模式用本地向量缓存以文搜帧、以帧搜帧，agent 先查这里再决定要不要看图。
 
     --text "三角钢琴"           以文搜帧（可重复多次，每个文本单独出结果；文本向量直调嵌入服务）
     --frame 120                  以帧搜帧（和第 120 帧最像的帧）；--skip-adjacent K 排除 |i-120|≤K 的相邻帧
@@ -46,6 +46,7 @@ def main():
     ap = argparse.ArgumentParser(description="白模全帧向量查询（本地缓存）")
     ap.add_argument("--text", action="append", default=[])
     ap.add_argument("--frame", type=int)
+    ap.add_argument("--image", help="API image search using a JPEG or PNG")
     ap.add_argument("--skip-adjacent", type=int, default=0)
     ap.add_argument("--shot", action="append")
     ap.add_argument("--keyframes-only", action="store_true")
@@ -54,6 +55,12 @@ def main():
     ing.add_args(ap)
     a = ap.parse_args()
     ing.setup(a)
+    if ing.remote is not None:
+        if not a.text and a.frame is None and not a.image:
+            ap.error('choose --text, --image or --frame')
+        return ing.remote.search(a)
+    if a.image:
+        ap.error('--image requires API mode')
     if not a.text and a.frame is None:
         ap.error("至少给一个 --text 或 --frame")
     try:
@@ -85,4 +92,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ing.cli(main)

@@ -23,6 +23,10 @@
 
 ## 2. WeKnora 联网知识库（单独授权、最小权限）
 
+**2.8.0 视频帧 API Key 任务** 直接阅读[3060 接手步骤](../../references/weknora-api.md)。只使用 `BM_WEKNORA_*` 与获准的帧包，按首帧回执决定是否继续。无需在 3060 检查本地向量模型或数据库。不要更动该机已适配的 ComfyUI。
+
+### 旧 host 模式与可选的只读 MCP
+
 知识库已由用户提供域名时，使用 `https://kb.zhaoxiaoxiao.cloud` 的 HTTPS 主机，不将 `localhost` 当作远端服务器。先按本机设置生成 `templates/wb-env-3060-domain.example.json` → `~/.bm-skills/wb-env.json`，填写该机真实服务信息。知识库问答默认优先连接 `tools/rtx3060/weknora-mcp.example.json` 中的 WeKnora MCP：Streamable HTTP / HTTPS，仅限一个目标库，只开放五个只读工具，无添加/更新/删除权限。
 
 若目标运行 Claude Code，管理员安全提供此 endpoint 的专属 token 后，在这台笔记本本地运行 `tools/rtx3060/Configure-WeKnoraMcp.ps1`，在隐藏输入框内提供 token。脚本用 Windows CurrentUser DPAPI 加密存储，并注册 Claude Code user-scope MCP；运行时由 `Get-WeKnoraHeaders.ps1` 读取凭据，token 不写入 `mcp.json` 或 CLI 参数。随后在 Claude Code `/mcp` 确认已连接，并检索 `BM-SCALE-5P-INCLUSIVE-1209`。若使用其他客户端，必须使用其正式支持的本机安全 credential 机制；`weknora-mcp.example.json` 中的 `${BM_WEKNORA_READONLY_TOKEN}` 只适用于确认支持环境变量插值的客户端。不得把管理员或浏览器 session token 当 MCP token。MCP 仅用于研究/读取，不提供逐帧 embedding 上传。
@@ -39,7 +43,7 @@ py -3.12 .\tools\weknora_domain.py --env "$env:USERPROFILE/.bm-skills/wb-env.jso
 
 不要照抄此 prompt 或主制作机中的 embedding 模型 ID/维数。`templates/wb-env-3060-domain.example.json` 将模型设为未核验占位；只有从该 3060 的本机服务及目标 WeKnora 库中实际读取并验证模型身份、维数后，才可替换占位配置。域名 API 可用**不代表**主机上已经具备 Qwen embedding 服务或用户工作流数据库访问。测绘向量阶段仍需核查 `embed_url`、模型 ID、维度与完整逐帧回执；本地 Docker/SQL 依赖不可达时，标 blocked 并与主机方协作采用受支持方案，不尝试公网暴露数据库。
 
-### 单独授权的远端写帧：只测指派帧（FV-03，必须执行）
+### 旧版固定项目单帧任务，只测指派帧（FV-03，必须执行）
 
 - 本任务不升级为制作主机或批量任务。**3060 上传原 JPEG → 主机 `whitebox-label-stub` 按帧标记返回固定标签 → 主机真实 `qwen3-vl-embedding-2b-int8` 对原图生成 2048 维 `image_vector`**。不要在笔记本装/启 embedding。标签不是视觉分析，也不是文本向量；不调用 DeepSeek 或任何真实 VLM/LLM，不做 OCR、摘要或后台 Wiki。这仅限入库阶段。
 - 使用 [随包操作手册](../frame_write/README.md)。Git 根入口 `scripts/frame_write/one_frame.py`；解压 Skill 根入口 `tools/frame_write/one_frame.py`；已有本机写帧 MCP 则用同一实现。先只读预检，通过才 `--apply` 一次；网络不确定或已有提交只 `--resume`。禁止网页默认上传、通用文档上传、只读 MCP 或无标记通用占位名作替代。Wiki/自动打标开启、标签服务不可用、401/403、原帧哈希或预期标签不符就报告阻塞，勿越权改设置。
