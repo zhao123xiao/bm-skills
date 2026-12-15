@@ -88,3 +88,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-Adaptat
 ## 2.6.2 帧描述路由回归
 
 在解压出的技能根执行 `py -3 -B -m unittest discover -s tools/tests -p test_frame_caption_gate.py -v`。正例必须是原图、准确占位标签及真实图像向量；反例包括真实 VLM、背景 Wiki、错标签、缺失执行轨迹、自动 OCR 与缺少标记。操作顺序见 [3060 单帧测试](tools/frame_write/README.md)。
+
+## 2.8.0 WeKnora API 工作流
+
+Windows 接手步骤见[四阶段测试](references/weknora-api.md)。在 Git 仓库根目录执行 `python -B -m pytest -q tests/test_weknora_roundtrip.py skill/bm-skills/tools/tests` 可离线复核。回环测试用模拟数据、真实 CLI 和回执校验器，包含跨库拒绝、409、超时、重复帧、分页漂移、配置错误、首帧失败和篡改回执。
+
+2026-12-15 在维护主机的隔离 WeKnora 应用、独立 PostgreSQL 与 Redis、真实 Qwen3-VL-Embedding-2B INT8 GPU 服务上使用合成 JPEG 实测。应用镜像为 v0.9.0-migfix-bm25-stage。临时 Key 具备 retrieve、ingest、manage_kbs，未开启 full_access，无 KB 白名单。成功自动建库，逐文件 inline 标签可用，无需 KB 级 VLM。第一次模型缺少图像提示词，余弦 0.945314，严格回执拒绝。校正测试模型后使用新隔离库，首帧通过再扩到全片。主机已新增模型配置预检。
+
+- 230 个独立原图的 SHA、描述轨迹、2048 维持久化向量全部核验，最低直算余弦 0.9999999535。文本、帧号、图片检索都有 image_vector 命中。
+- 每页 100 条，三页共 230 个向量。三镜分别得到 40、37、27 个候选。测试选取 6 个镜头边界，写入、回读、刷新缓存和再次核验成功。合成镜头边界由夹具指定，向量最大跳变未命中全部边界。
+- 同一测试库通过 host 直接读库复算，候选帧、覆盖区间和逐帧分配的联合 SHA-256 均为 `9882c12a7af37b91f9849f2571865eeac6e9ba4eb82cb18e721acaf88b9cb535`。临时 Key 已通过删除 API 撤销，临时容器已移除。
+- 维护主机上的正式域名已检查缺 Key 的拒绝响应、代理配置及主机内部依赖。正式空间的授权读写和 RTX 3060 实机验收等待对应机器回传。未进行生产素材或视觉签收。

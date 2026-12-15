@@ -9,12 +9,10 @@ import re
 import sys
 import time
 import uuid
-if __package__:
-    from . import caption_gate
-    from .common import CHANNEL, DIMS, MAX_FRAME, MODEL, PREFIX, SHA, Fault, api_json, frame_label, http, ident, require, sha, valid_vector
-else:  # direct script inside an extracted release
-    import caption_gate
-    from common import CHANNEL, DIMS, MAX_FRAME, MODEL, PREFIX, SHA, Fault, api_json, frame_label, http, ident, require, sha, valid_vector
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import wb_env
+from frame_write import caption_gate
+from frame_write.common import CHANNEL, DIMS, MAX_FRAME, MODEL, PREFIX, SHA, Fault, api_json, frame_label, http, ident, require, sha, valid_vector
 
 ORIGIN = 'https://kb.zhaoxiaoxiao.cloud'
 
@@ -93,6 +91,9 @@ def scan(kb,h,meta):
 
 
 def run(args):
+    if wb_env.api_mode():
+        from wb_kb_ingest_api import one_frame
+        return one_frame(args)
     kb=ident(args.kb); pkg=args.package.resolve(); out=args.out.resolve()
     require(not out.is_relative_to(pkg),'store_receipt_outside_package')
     if args.credential_file:
@@ -144,6 +145,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--package',required=True,type=Path,help='directory containing manifest.jsonl');p.add_argument('--kb',required=True);p.add_argument('--name',required=True);p.add_argument('--frame',type=int,default=1);p.add_argument('--total',type=int,default=133);p.add_argument('--out',type=Path,default=Path('bm-frame-receipts'));p.add_argument('--wait',type=int,choices=range(0,1801),default=240,metavar='0..1800')
     mode=p.add_mutually_exclusive_group();mode.add_argument('--apply',action='store_true');mode.add_argument('--resume',action='store_true');a=p.add_mutually_exclusive_group();a.add_argument('--login',action='store_true');a.add_argument('--credential-file',type=Path);args=p.parse_args()
     try:run(args)
+    except wb_env.ConfigError as e:sys.exit('STOP: '+str(e))
     except (Fault,ValueError,KeyError,TypeError,OSError) as e:sys.exit('STOP: '+(e.code if isinstance(e,Fault) else type(e).__name__))
 
 

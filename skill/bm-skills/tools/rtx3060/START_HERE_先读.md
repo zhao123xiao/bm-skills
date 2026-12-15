@@ -1,5 +1,7 @@
 # RTX 3060 新主机适配
 
+**2.8.0 API Key 测试任务** 请直接打开[四步接手说明](../../references/weknora-api.md)，在 Windows 运行 `Test-WeKnora.ps1`。保留已有模型和 ComfyUI。以下旧单帧探针和动作任务仍按各自范围执行。
+
 **如果分派的是“单帧知识库写入复测”，先读 [FV-03 操作与停机条件](../frame_write/README.md)。** 用 `one_frame.py`：描述只走 `whitebox-label-stub`，图像向量由主机真实 Qwen 计算。不要用网页上传，不要把一帧任务扩为整片。
 
 动作诊断只用本任务包的 `bm3060`；不是缺少 whitebox3d 就不能运行。获准使用制作节点时见 [当前可拉取的 20 节点插件、安装与复测](../../comfyui/README.md)，不要再找历史 18 节点包。

@@ -93,11 +93,21 @@ def main():
                       "transition_frames": (sel.get("transition_frames") or {}).get(sid)})
         print(f"{sid} 帧 {s}–{e - 1}：关键帧 {[k['frame'] for k in ks]}，镜头内最远帧到关键帧距离 {shots[-1]['max_dist_to_keyframe']}")
 
-    ids = {int(fr): kid for kid, fr in ing.db_rows(
-        "SELECT id, metadata::jsonb->>'frame' FROM public.knowledges "
-        f"WHERE knowledge_base_id='{kb}' AND deleted_at IS NULL AND parse_status='completed';") if fr.isdigit()}
+    if ing.remote is not None:
+        live, current, info = cache.load_kb_vectors()
+        if live != kb or not np.array_equal(current, V):
+            fail('API KB or vectors changed, rebuild cache before committing', 3)
+        ids = {f: row['knowledge_id'] for f, row in info.items()}
+        if set(frames) - ids.keys():
+            fail('cannot commit alias frames without their own documents')
+        if any(row['is_keyframe'] and f not in frames for f, row in info.items()):
+            fail('existing keyframes would be left behind, resolve before writing', 3)
+    else:
+        ids = {int(fr): kid for kid, fr in ing.db_rows(
+            "SELECT id, metadata::jsonb->>'frame' FROM public.knowledges "
+            f"WHERE knowledge_base_id='{kb}' AND deleted_at IS NULL AND parse_status='completed';") if fr.isdigit()}
     now = datetime.now().isoformat(timespec="seconds")
-    tok = ing.wk_token()
+    tok = ing.wk_token() if ing.remote is None else None
     for idx, k in enumerate(kfs):
         cm = {"role": "keyframe", "keyframe_index": idx, "shot": k["shot"], "frame": k["frame"], "label": k["label"],
               "reason": k["reason"],
@@ -106,11 +116,16 @@ def main():
               "covers_count": k["covers_count"],
               "selected_by": sel["selected_by"], "criteria": sel["criteria"],
               "method": f"wb_keyframe_candidates(vl{V.shape[1]}, tau=0.06) + agent visual review", "selected_at": now}
+        if ing.remote is not None and sel["selected_by"] == "synthetic-smoke":
+            cm["method"] = "synthetic boundary fixture"
         kid = ids.get(k["frame"])
         if not kid:
             fail(f"帧 {k['frame']} 在知识库中找不到文档（同帧复用的帧不能单独做关键帧，改选其源帧）")
         k["knowledge_id"] = kid
         if a.dry_run:
+            continue
+        if ing.remote is not None:
+            ing.remote.client.update_custom_metadata(kb,kid,cm)
             continue
         st, j = ing.api("PUT", f"/api/v1/knowledge/{kid}", tok, body={"custom_metadata": cm})
         print(f"  写入 f{k['frame']:>3} {k['shot']} → {st}")
@@ -137,4 +152,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ing.cli(main)

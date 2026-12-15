@@ -1,6 +1,7 @@
 """白模拆帧第一步 · 全帧入库（固定流程）：每个视频一个 WeKnora 知识库，全帧原图 + 图像向量，描述固定为占位名。
 
-每个视频只改下面「视频配置」5 项（或用 --config <video.json>），然后直接运行：
+API 模式要求 --config 和 BM_WEKNORA_*。先用 --first-only 核验首帧，--verify-only 只读恢复。
+以下为 host 模式。每个视频只改下面「视频配置」5 项（或用 --config <video.json>），然后直接运行：
     <venv313>\\Scripts\\python.exe -I <bm-skills>\\tools\\wb_kb_ingest.py [--config video.json] [--env wb-env.json]
 可选参数：
     --dry-run      只检查（帧数/帧号/知识库/占位模型/已入库情况），不上传
@@ -47,9 +48,10 @@ for _s in (sys.stdout, sys.stderr):
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import wb_env as wbenv        # noqa: E402  同目录：环境与视频配置
-import wb_label_stub as stub  # noqa: E402  同目录：占位视觉模型
+from frame_write.common import Fault
 from frame_write.caption_gate import check_kb as check_caption_kb  # noqa: E402
 
+remote = None
 SEP = "\x1f"
 UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 
@@ -67,12 +69,25 @@ def configure(config=None, env=None):
     global ENV, CONFIG_SOURCE, ENV_SOURCE, BASE, TENANT, EMBED_URL, EMBED_MODEL_ID, EMBED_MODEL_NAME, IMAGE_PROMPT
     global STUB_NAME, EMBED_DIM, STUB_PORT, WINDOW, STALL_TIMEOUT_S, APP_CONTAINER, DB_CONTAINER, DB_NAME, OUT_ROOT
     global VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG, CUTS, LABEL_PREFIX
-    e, ENV_SOURCE = wbenv.load_env(env)
+    global remote
+    remote = None
+    if wbenv.api_mode() and not config:
+        raise wbenv.ConfigError("API mode requires --config video.json")
     if config:
         v, CONFIG_SOURCE = wbenv.load_video(config)
     else:
         v, CONFIG_SOURCE = wbenv.check_video(dict(_HEADER), "脚本文件头视频配置"), "script-header"
+    e, ENV_SOURCE = wbenv.load_env(env, v['video_name'])
     ENV = e
+    if e.get('mode') == 'api':
+        from wb_kb_ingest_api import VideoAPI
+        remote = VideoAPI(e, v)
+        VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG = v['video_name'], v['total_frames'], v['frame_pkg']
+        CUTS, LABEL_PREFIX = list(v['cuts']), v['label_prefix']
+        BASE, TENANT, EMBED_MODEL_ID = e['weknora_base'], e['tenant_id'], e['embed_model_id']
+        EMBED_MODEL_NAME, EMBED_DIM, IMAGE_PROMPT = e['embed_model_name'], e['embed_dim'], e['image_prompt']
+        OUT_ROOT = remote.out.parent
+        return v
     BASE, TENANT = e["weknora_base"].rstrip("/"), str(e["tenant_id"])
     EMBED_URL, EMBED_MODEL_ID, EMBED_MODEL_NAME = e["embed_url"], e["embed_model_id"], e["embed_model_name"]
     EMBED_DIM, IMAGE_PROMPT = int(e["embed_dim"]), e["image_prompt"]
@@ -87,7 +102,8 @@ def configure(config=None, env=None):
 
 _IMPORT_ERROR = None
 try:
-    configure()
+    if not wbenv.api_mode():
+        configure()
 except wbenv.ConfigError as _e:  # 让调用脚本在 setup() 里统一报错退出 2
     _IMPORT_ERROR = _e
 
@@ -193,6 +209,8 @@ _DB_USER = None
 
 
 def db_rows(sql):
+    if remote is not None:
+        raise Fault("host_only_db")
     global _DB_USER
     if _DB_USER is None:
         env = subprocess.run(["docker", "inspect", APP_CONTAINER, "--format", "{{range .Config.Env}}{{println .}}{{end}}"],
@@ -209,6 +227,8 @@ def db_rows(sql):
 
 def kb_id_by_name(name=None):
     """按视频名从数据库取知识库 id；必须恰好 1 个。"""
+    if remote is not None:
+        return remote.kb()["id"]
     n = (name or VIDEO_NAME).replace("'", "''")
     rows = db_rows(f"SELECT id, 'x' FROM public.knowledge_bases WHERE name='{n}' AND deleted_at IS NULL;")
     if len(rows) != 1:
@@ -242,6 +262,7 @@ def embed_text(text, tok):
 
 # ---------------------------------------------------------------- 占位模型 / 服务 / 知识库
 def pinned_stub_url():
+    import wb_label_stub as stub
     url = ENV["stub_base_url_from_app"].format(port=STUB_PORT)
     # This tool runs on the WeKnora host. A remote/cloud caption endpoint is never an alternative.
     if STUB_NAME != stub.MODEL or url not in {f"http://{h}:{STUB_PORT}/v1" for h in ("host.docker.internal", "localhost", "127.0.0.1")}:
@@ -287,6 +308,7 @@ def stub_health():
 
 def start_stub(allowed_labels):
     """返回 (server 或 None, 启动时的统计)。端口已有本服务在跑就直接复用。"""
+    import wb_label_stub as stub
     try:
         h = stub_health()
         if h.get("model") != STUB_NAME or h.get("marker_policy") != "reject_invalid":
@@ -488,9 +510,16 @@ def main():
     ap = argparse.ArgumentParser(description="白模拆帧第一步：全帧原图 + 图像向量入库（每个视频一个知识库）")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--verify-only", action="store_true")
+    ap.add_argument("--first-only", action="store_true", help="API: verify just the first original JPEG")
     add_args(ap)
     a = ap.parse_args()
     setup(a)
+    if remote is not None:
+        if a.dry_run and a.verify_only:
+            ap.error('choose --dry-run or --verify-only')
+        return remote.ingest(a.dry_run, a.verify_only, a.first_only)
+    if a.first_only:
+        ap.error('--first-only requires API mode')
     t0 = time.time()
     print(f"视频={VIDEO_NAME} 总帧数(配置)={TOTAL_FRAMES} 切点={CUTS} 前缀={LABEL_PREFIX} "
           f"[视频配置 {CONFIG_SOURCE} / 环境 {ENV_SOURCE}]", flush=True)
@@ -646,5 +675,17 @@ def main():
     sys.exit(0 if ok else 3)
 
 
+def cli(main):
+    try:
+        main()
+    except (Fault, wbenv.ConfigError) as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        sys.exit(3)
+    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+        if remote is None:
+            raise
+        sys.exit("STOP: invalid input or API response (" + type(exc).__name__ + ")")
+
+
 if __name__ == "__main__":
-    main()
+    cli(main)
