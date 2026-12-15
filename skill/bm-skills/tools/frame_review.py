@@ -15,7 +15,6 @@ import hashlib
 import json
 import math
 import shutil
-import struct
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -23,7 +22,9 @@ from jsonschema import Draft202012Validator, FormatChecker
 from fractions import Fraction
 from pathlib import Path
 from PIL import Image
-from frame_review_scope import PROTOCOL_12, CHARACTER, SCENE, SCENE_PROTOCOL, state_digest_invalid, read_contract, expand_scope, actor_results, frame_status
+from frame_review_scope import PROTOCOL_12, SCENE, read_contract, expand_scope, actor_results, frame_status
+from compact_panels import compact_pairs
+from scene_archive import independent_copy, read_scene, exclusive
 from tolerance import relative_error_pct, within_tolerance
 
 PROTOCOL = "bm-ai-frame-review/1.0"  # manifest protocol
@@ -179,7 +180,7 @@ def reuse_source_frames(manifest_path, expected_digest, source, shots_path, shot
             if rel != canonical or not original.is_relative_to(mp.parent) or not original.is_file():
                 raise ReviewError(f"invalid source-package frame path at {i}")
             target = directory / f"frame_{i:08d}.png"
-            shutil.copyfile(original, target)  # never share a writable inode with the measurement evidence
+            independent_copy(original, target)  # never share a writable inode with the measurement evidence
             # v2 stores the trusted frame as JPEG; PIL opens by content, and the digest
             # below is the manifest's own frame_sha256 either way.
             if sha256(target) != recorded:
@@ -190,6 +191,11 @@ def reuse_source_frames(manifest_path, expected_digest, source, shots_path, shot
 
 
 def prepare(args) -> int:
+    with exclusive(Path(args.out).expanduser().resolve()):
+        return _prepare(args)
+
+
+def _prepare(args) -> int:
     bound_inputs = (args.gate and args.candidate_id and args.scene_state and
                     (args.gate != "Q1_character" or args.actor_scope))
     if getattr(args, "formal", False) and not bound_inputs:
@@ -243,27 +249,39 @@ def prepare(args) -> int:
     if contract:
         for name, path, key in [('scene-state.json', args.scene_state, 'scene_state_file_sha256'),
                                 ('shots.json', args.shots, 'shots_sha256')]:
-            data = Path(path).read_bytes()
-            if hashlib.sha256(data).hexdigest() != contract[key]:
+            data = Path(path)
+            if sha256(data) != contract[key]:
                 raise ReviewError(f'{name} changed during preparation')
-            evidence[name] = data
+            evidence[name] = (data,contract[key])
         if load_shots(Path(args.shots), source['decoded_frames']) != shots:
             raise ReviewError('shot map changed during preparation')
         contract['evidence_bundle'] = 'bm-review-evidence/1'
+        if 'exposure_sha256' in contract:
+            evidence['scene-state.bms'] = evidence.pop('scene-state.json')
+            contract['evidence_bundle'] = 'bm-review-evidence/2'
+    compact = getattr(args, 'compact_frames', False)
     cache = getattr(args, "source_package", None)
+    if compact and (cache or not contract):
+        raise ReviewError('compact frames require a bound candidate and original video, without --source-package')
     digest = getattr(args, "source_package_sha256", None)
     if bool(cache) != bool(digest):
         raise ReviewError("provide both --source-package and its independently locked --source-package-sha256")
     # Peak-space preflight: three native PNG sets (source, whitebox, stacked comparison)
     # are written before the review; a 5184x2160/472-frame shot is several GB.
-    peak_estimate = int(source["decoded_frames"] * source["width"] * source["height"] * 0.25 * 3)
+    peak_estimate = int(source["decoded_frames"] * source["width"] * source["height"] * 12)
+    fixed_bytes = sum(p.stat().st_size for p, _ in evidence.values())
+    if compact:
+        peak_estimate = int(source['decoded_frames'] * source['width'] * source['height'] * 6)
+    peak_estimate += fixed_bytes
     anchor = Path(args.out).expanduser().resolve()
     if not anchor.exists():
         anchor = anchor.parent
     free = shutil.disk_usage(anchor).free
     print(f"PEAK ESTIMATE: {peak_estimate / 1024 ** 3:.2f} GB for {source['decoded_frames']} frames "
-          f"({source['width']}x{source['height']}, source+whitebox+comparison PNG); free {free / 1024 ** 3:.2f} GB")
+          f"({source['width']}x{source['height']}, native review evidence); free {free / 1024 ** 3:.2f} GB")
     limit_gb = getattr(args, "max_peak_gb", None)
+    if limit_gb is not None and (not math.isfinite(limit_gb) or limit_gb <= 0):
+        raise ReviewError('invalid --max-peak-gb')
     if limit_gb is not None and peak_estimate > float(limit_gb) * 1024 ** 3:
         raise ReviewError(f"estimated peak {peak_estimate / 1024 ** 3:.2f} GB exceeds --max-peak-gb {limit_gb}; "
                           "review a shorter range or free space first")
@@ -274,39 +292,59 @@ def prepare(args) -> int:
     # through a timestamp-synchronizing filter graph: that can duplicate/drop frames.
     # No scale/SAR normalization is allowed; comparison panels preserve decoded pixels.
     out = Path(args.out).expanduser().resolve()
+    checkpoint = out / 'compact-panels.jsonl'
     if out.exists() and any(out.iterdir()):
-        raise ReviewError(f"output directory is not empty: {out} (choose a new directory; source evidence is never overwritten)")
+        allowed = compact and checkpoint.is_file() and {p.name for p in out.iterdir()} <= {'frames',checkpoint.name}
+        if not allowed:
+            raise ReviewError(f"output directory is not empty: {out} (incomplete evidence retained; inspect before retry)")
     out.mkdir(parents=True, exist_ok=True)
     source_dir, render_dir = out / "source_frames", out / "whitebox_frames"
     frames_dir = out / "frames"
-    source_dir.mkdir(); render_dir.mkdir(); frames_dir.mkdir()
+    if frames_dir.is_symlink():
+        raise ReviewError('linked frame directory')
+    frames_dir.mkdir(exist_ok=compact)
+    if not compact:
+        source_dir.mkdir(); render_dir.mkdir()
     n = source["decoded_frames"]
     try:
-        extraction = {"mode": "native_decode"}
-        if cache:
-            extraction = reuse_source_frames(cache, digest, source, args.shots, shots, source_dir, ffmpeg)
-        inputs = ((render, render_dir),) if cache else ((source, source_dir), (render, render_dir))
-        for video, directory in inputs:
-            pattern = directory / "frame_%08d.png"
-            run([ffmpeg, "-hide_banner", "-loglevel", "error", "-i", video["path"],
-                 "-map", "0:v:0", "-fps_mode", "passthrough", "-start_number", "0", str(pattern)])
-            decoded = sorted(directory.glob("frame_*.png"))
-            if len(decoded) != n or any(p.name != f"frame_{i:08d}.png" for i, p in enumerate(decoded)):
-                raise ReviewError(f"native frame extraction incomplete for {video['path']}: expected {n}, got {len(decoded)}")
-        for i in range(n):
-            source_image = source_dir / f"frame_{i:08d}.png"
-            render_image = render_dir / f"frame_{i:08d}.png"
-            target = frames_dir / f"frame_{i:08d}.png"
-            with Image.open(render_image) as top, Image.open(source_image) as bottom:
-                if top.size != bottom.size or top.size != (source["width"], source["height"]):
-                    raise ReviewError(f"decoded raster size mismatch at frame {i}; no resampling is permitted")
-                top = top.convert("RGB")
-                bottom = bottom.convert("RGB")
-                comparison = Image.new("RGB", (top.width, top.height * 2))
-                comparison.paste(top, (0, 0)); comparison.paste(bottom, (0, top.height))
-                comparison.save(target, format="PNG", optimize=False)
+        if compact:
+            extraction = {"mode": "compact_rgb_v1"}
+            budget = None if limit_gb is None else int(limit_gb * 1024**3) - fixed_bytes
+            identity = {'source_sha256':source['sha256'],'render_sha256':render['sha256'],
+                        'gate':args.gate,'candidate_id':args.candidate_id,
+                        'scene_signature':contract['scene_signature'],'shots_sha256':contract['shots_sha256']}
+            packed = compact_pairs(ffmpeg, source, render, frames_dir, max_bytes=budget,
+                                   checkpoint=checkpoint,identity=identity)
+            hashes = packed['frames']
+            extraction.update(checkpoint='compact-panels.jsonl',checkpoint_sha256=packed['checkpoint_sha256'],
+                              checkpoint_protocol='bm-compact-panels/1',checkpoint_identity=identity)
+        else:
+            extraction = {"mode": "native_decode"}
+            if cache:
+                extraction = reuse_source_frames(cache, digest, source, args.shots, shots, source_dir, ffmpeg)
+            inputs = ((render, render_dir),) if cache else ((source, source_dir), (render, render_dir))
+            for video, directory in inputs:
+                pattern = directory / "frame_%08d.png"
+                run([ffmpeg, "-hide_banner", "-loglevel", "error", "-i", video["path"],
+                     "-map", "0:v:0", "-fps_mode", "passthrough", "-start_number", "0", str(pattern)])
+                decoded = sorted(directory.glob("frame_*.png"))
+                if len(decoded) != n or any(p.name != f"frame_{i:08d}.png" for i, p in enumerate(decoded)):
+                    raise ReviewError(f"native frame extraction incomplete for {video['path']}: expected {n}, got {len(decoded)}")
+            for i in range(n):
+                source_image = source_dir / f"frame_{i:08d}.png"
+                render_image = render_dir / f"frame_{i:08d}.png"
+                target = frames_dir / f"frame_{i:08d}.png"
+                with Image.open(render_image) as top, Image.open(source_image) as bottom:
+                    if top.size != bottom.size or top.size != (source["width"], source["height"]):
+                        raise ReviewError(f"decoded raster size mismatch at frame {i}; no resampling is permitted")
+                    top = top.convert("RGB")
+                    bottom = bottom.convert("RGB")
+                    comparison = Image.new("RGB", (top.width, top.height * 2))
+                    comparison.paste(top, (0, 0)); comparison.paste(bottom, (0, top.height))
+                    comparison.save(target, format="PNG", optimize=False)
     except Exception:
-        shutil.rmtree(out, ignore_errors=True)
+        if not compact:
+            shutil.rmtree(out, ignore_errors=True)
         raise
     w, h = source["width"], source["height"]
     shot_for = {}
@@ -315,17 +353,23 @@ def prepare(args) -> int:
             shot_for[i] = shot["id"]
     records = []
     images = sorted(frames_dir.glob("frame_*.png"))
+    if len(images) != n:
+        raise ReviewError('wrong comparison count')
     for i, image in enumerate(images):
         expected = f"frame_{i:08d}.png"
         if image.name != expected:
             raise ReviewError(f"missing/non-contiguous comparison frame: expected {expected}, got {image.name}")
-        source_frame = source_dir / f"frame_{i:08d}.png"
-        whitebox_frame = render_dir / f"frame_{i:08d}.png"
-        records.append({"source_index0": i, "frame_number1": i + 1, "shot_id": shot_for[i],
-                        "source_frame_image": str(source_frame.relative_to(out)), "source_frame_sha256": sha256(source_frame),
-                        "whitebox_frame_image": str(whitebox_frame.relative_to(out)), "whitebox_frame_sha256": sha256(whitebox_frame),
-                        "comparison_image": str(image.relative_to(out)), "comparison_sha256": sha256(image),
-                        "whitebox_panel": "top", "source_panel": "bottom", "review_status": "unreviewed"})
+        record = {"source_index0": i, "frame_number1": i+1, "shot_id": shot_for[i],
+                  "comparison_image": str(image.relative_to(out)), "comparison_sha256": sha256(image),
+                  "whitebox_panel": "top", "source_panel": "bottom", "review_status": "unreviewed"}
+        if compact:
+            record.update(hashes[i])
+        else:
+            source_frame = source_dir / expected
+            whitebox_frame = render_dir / expected
+            record.update(source_frame_image=str(source_frame.relative_to(out)), source_frame_sha256=sha256(source_frame),
+                          whitebox_frame_image=str(whitebox_frame.relative_to(out)), whitebox_frame_sha256=sha256(whitebox_frame))
+        records.append(record)
     source_meta, render_meta = {k: v for k, v in source.items() if k != "frame_timestamps_sec"}, {k: v for k, v in render.items() if k != "frame_timestamps_sec"}
     manifest = {"protocol": PROTOCOL, "created_by": "frame_review.py", "source_extraction": extraction, "source_video": source_meta,
                 "whitebox_video": render_meta, "gate": args.gate, "timeline": {"max_index_drift_frames": max_timeline_drift_frames,
@@ -337,8 +381,10 @@ def prepare(args) -> int:
                 "pixel_transform": "none; native decoded raster; whitebox panel above source panel", "shot_count": len(shots),
                 "shots": shots, "expected_frame_reviews": n, "frames": records}
     if contract:
-        for name, data in evidence.items():
-            (out / name).write_bytes(data)
+        for name, (path, expected) in evidence.items():
+            independent_copy(path,out / name)
+            if sha256(out / name) != expected:
+                raise ReviewError(f'{name} changed during archival')
         manifest['review_contract'] = contract
         if args.gate == 'Q1_character':
             source_scope = Path(args.actor_scope).read_bytes()
@@ -353,7 +399,7 @@ def prepare(args) -> int:
 
 {"正式资格：本包已绑定候选；仍须完成 validate 并读取回执资格状态。" if contract else "醒目诊断：本包是未绑定候选的历史 1.1 包，只能回读，不能用于正式交接。"}
 
-对每帧按 references/q0-q1-review.md 记录。Q0 场景审核对可比较尺寸/比例/相对间距使用逐项 ≤5%（含 5.00% 边界）；预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核不使用场景尺寸 5% 公式。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 bm-ai-frame-review/1.1、根字段 gate 与 manifest gate 一致。完成后运行：
+对每帧按 references/q0-q1-review.md 记录。Q0 场景审核对可比较尺寸/比例/相对间距使用逐项 ≤5%（含 5.00% 边界）；预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核不使用场景尺寸 5% 公式。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 {PROTOCOL_12 if contract else "bm-ai-frame-review/1.1"}、根字段 gate 与 manifest gate 一致。完成后运行：
 
 ```
 python tools/frame_review.py validate --manifest manifest.json --reviews reviews.json
@@ -552,22 +598,19 @@ def validate(args) -> int:
             return 2
         if marker is not None or detached:
             try:
-                if marker is not None and marker != 'bm-review-evidence/1':
+                if marker is not None and marker not in ('bm-review-evidence/1','bm-review-evidence/2'):
                     raise ValueError('unrecognized evidence bundle')
                 evidence_dir = Path(detached).resolve() if detached else manifest_path.parent
-                scene_path = evidence_dir / 'scene-state.json'
+                scene_path = evidence_dir / ('scene-state.bms' if marker == 'bm-review-evidence/2' else 'scene-state.json')
                 shot_path = evidence_dir / 'shots.json'
                 for item,key in ((scene_path,'scene_state_file_sha256'),(shot_path,'shots_sha256')):
                     if item.is_symlink() or sha256(item) != contract.get(key):
                         raise ValueError(f'{item.name} evidence hash mismatch')
                 if load_shots(shot_path, n_expected) != shots:
                     raise ValueError('packaged shot map differs from manifest')
-                state_doc = json.loads(scene_path.read_bytes())
-                if (not isinstance(state_doc, dict) or state_doc.get('protocol') != SCENE_PROTOCOL or
-                        state_doc.get('scene_signature') != contract.get('scene_signature') or
-                        not isinstance(state_doc.get('state'), dict) or
-                        state_doc['state'].get('protocol') != SCENE_PROTOCOL or
-                        state_digest_invalid(state_doc['state'], state_doc, source_meta)):
+                binding = read_scene(scene_path,source_meta)
+                if (('exposure_sha256' in binding) != (marker == 'bm-review-evidence/2')
+                        or any(contract.get(k)!=v for k,v in binding.items())):
                     raise ValueError('packaged scene-state signature/timeline mismatch')
                 evidence_verified = True
                 evidence_source = 'verified_detached' if detached else 'packaged'
@@ -605,6 +648,31 @@ def validate(args) -> int:
     ):
         print("ERROR: manifest shot ranges do not continuously cover source frames")
         return 2
+    compact = manifest.get('source_extraction',{}).get('mode') == 'compact_rgb_v1'
+    if compact:
+        if not bound or (manifest.get('comparison_width'), manifest.get('comparison_height')) != (source_meta['width'], 2 * source_meta['height']):
+            raise ReviewError('compact frames require a bound, native raster')
+        if not pruned:
+            if manifest['source_extraction'].get('checkpoint') != 'compact-panels.jsonl':
+                raise ReviewError('invalid compact journal path')
+            checkpoint = manifest_path.parent / 'compact-panels.jsonl'
+            extraction = manifest['source_extraction']
+            if (not checkpoint.is_file() or checkpoint.is_symlink() or
+                sha256(checkpoint) != extraction.get('checkpoint_sha256')):
+                raise ReviewError('compact frame checkpoint changed')
+            lines=checkpoint.read_bytes().splitlines()
+            if not lines or json.loads(lines[0]) != {'protocol':'bm-compact-panels/1','identity':extraction.get('checkpoint_identity')}:
+                raise ReviewError('compact journal identity mismatch')
+            expected_identity = {'source_sha256':source_meta['sha256'], 'render_sha256':render_meta['sha256'],
+                                 'gate':gate, 'candidate_id':contract['candidate_id'],
+                                 'scene_signature':contract['scene_signature'], 'shots_sha256':contract['shots_sha256']}
+            if extraction['checkpoint_identity'] != expected_identity:
+                raise ReviewError('wrong compact checkpoint identity')
+            cp_rows=[json.loads(line) for line in lines[1:]]
+            if len(cp_rows)!=n_expected or any(r.get('i')!=i or r.get('native')!={k:manifest_frames[i].get(k) for k in ('whitebox_rgb_sha256','source_rgb_sha256')} or r.get('comparison_sha256')!=manifest_frames[i].get('comparison_sha256') for i,r in enumerate(cp_rows)):
+                raise ReviewError('compact frame journal does not match the frozen manifest')
+            compact_pairs(shutil.which(getattr(args,'ffmpeg','ffmpeg')), source_meta, manifest['whitebox_video'],
+                          manifest_path.parent / 'frames', check=manifest_frames)
     expected = {}
     for row in manifest_frames:
         if not isinstance(row, dict) or not isinstance(row.get("source_index0"), int):
@@ -614,6 +682,10 @@ def validate(args) -> int:
             print(f"ERROR: duplicate manifest source_index0={row['source_index0']}")
             return 2
         expected[row["source_index0"]] = row
+        if compact:
+            if not pruned and sha256(manifest_path.parent / row['comparison_image']) != row.get('comparison_sha256'):
+                raise ReviewError('modified compact comparison evidence')
+            continue
         if not all(isinstance(row.get(k), str) for k in ("comparison_image", "source_frame_image", "whitebox_frame_image")):
             print(f"ERROR: invalid frame evidence path for frame {row['source_index0']}")
             return 2
@@ -851,7 +923,7 @@ def validate(args) -> int:
               "p0_hard_fail_count": p0, "visual_pass": "user_only",
               "reviewer": reviewer, "manifest_sha256": sha256(manifest_path)}
     if bound:
-        result.update({k: contract[k] for k in ('candidate_id','scene_signature','shots_sha256','actor_scope_sha256','scene_state_file_sha256') if k in contract})
+        result.update({k: contract[k] for k in ('candidate_id','scene_signature','shots_sha256','actor_scope_sha256','scene_state_file_sha256','exposure_sha256','source_blend_sha256','identity_sha256') if k in contract})
         result['candidate_evidence_verified'] = evidence_verified  # 1.6.0 consumers
         result['candidate_evidence_status'] = 'verified' if evidence_verified else 'unverified'
         result['candidate_evidence_source'] = evidence_source
@@ -875,7 +947,8 @@ def main(argv=None) -> int:
     p.add_argument("--out", required=True)
     p.add_argument('--candidate-id', help='ID of the candidate for a formal 1.2 run')
     p.add_argument('--formal', action='store_true', help='fail before media probing unless candidate binding inputs are complete')
-    p.add_argument('--scene-state', help='measured scene/camera state JSON shared by matching Q0/Q1 runs')
+    p.add_argument('--scene-state', help='measured scene/camera JSON or BMSTATE archive')
+    p.add_argument('--compact-frames',action='store_true',help='write only native stacked frames; validate by independent video replay')
     p.add_argument('--actor-scope', help='source-bound interval roster with visibility per actor (required for formal Q1)')
     p.add_argument("--source-package", help="optional trusted prepare_measurement_package.py manifest.jsonl (native PNGs); re-decodes candidate, never reuses reviews")
     p.add_argument("--source-package-sha256", help="digest from a previously trusted M0 receipt; required for --source-package")
@@ -900,13 +973,14 @@ def main(argv=None) -> int:
     v.add_argument("--manifest", required=True)
     v.add_argument("--reviews", required=True)
     v.add_argument("--report")
+    v.add_argument("--ffmpeg", default="ffmpeg", help="compact pair replay decoder")
     v.add_argument("--evidence-dir", help="old 1.2 manifests only: exact frozen scene-state.json and shots.json, without rewriting records")
     v.add_argument("--require-pass", action="store_true", help="exit 3 for a blocked or historical-only verdict")
     v.set_defaults(func=validate)
     args = parser.parse_args(argv)
     try:
         code = args.func(args)
-    except (ReviewError, OSError, subprocess.SubprocessError) as exc:
+    except (ReviewError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         code = 2
     if args.command == "validate" and code in (1, 2):

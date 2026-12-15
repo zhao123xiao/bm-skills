@@ -5,6 +5,7 @@ stale numbers, unreferenced reference files, and rule tables drifting.
 """
 
 import re
+import json
 from pathlib import Path
 
 import pytest
@@ -91,15 +92,13 @@ def test_comparison_layout_docs_are_whitebox_above_original():
     assert "[whitebox][original]vstack=inputs=2" in SKILL.read_text(encoding="utf-8")
 
 
-def test_skill_and_tool_versions_stay_in_sync():
+def test_skill_release_version_matches_its_own_stamp():
     root = SKILL_DIR.parents[1]
-    skill_version = re.search(r"版本 \*\*(\d+\.\d+\.\d+)\*\*", SKILL.read_text(encoding="utf-8")).group(1)
-    project = (root / "pyproject.toml").read_text(encoding="utf-8")
-    server = (root / "mcp" / "whitebox_mcp" / "server.py").read_text(encoding="utf-8")
-    readme = (root / "README.md").read_text(encoding="utf-8")
-    assert f'version = "{skill_version}"' in project
-    assert f'"serverInfo": {{"name": "bm-skills", "version": "{skill_version}"}}' in server
-    assert f"skill 当前 **{skill_version}**" in readme
+    version = json.loads((SKILL_DIR / 'VERSION.json').read_bytes())['version']
+    assert re.search(rf'当前正式版本 {re.escape(version)}（', SKILL.read_text(encoding='utf-8'))
+    assert f'Current whitebox production Skill: {version}.' in (root / 'README.md').read_text(encoding='utf-8')
+    assert f'bm-skills-{version}.zip' in (SKILL_DIR / 'README.md').read_text(encoding='utf-8')
+    assert (root / 'skill' / f'bm-skills-{version}.zip').read_bytes() == (root / 'skill' / 'bm-skills.zip').read_bytes()
 
 
 def test_pitfall_count_in_skill_matches_table():
@@ -198,15 +197,14 @@ def test_repair_resources_are_reachable_from_skill_index():
         assert token in skill
 
 
-def test_skill_package_and_mcp_versions_are_aligned():
+def test_python_package_and_mcp_versions_are_aligned():
     repo = SKILL_DIR.parents[1]
     pyproject = (repo / "pyproject.toml").read_text(encoding="utf-8")
     server = (repo / "mcp" / "whitebox_mcp" / "server.py").read_text(encoding="utf-8")
     readme = (repo / "README.md").read_text(encoding="utf-8")
     version = re.search(r'^version = "([0-9.]+)"$', pyproject, re.M).group(1)
     assert f'"serverInfo": {{"name": "bm-skills", "version": "{version}"}}' in server
-    assert f"skill 当前 **{version}**" in readme
-    assert f"版本 **{version}**" in SKILL.read_text(encoding="utf-8")
+    assert "tracked separately" in readme
 
 
 def test_build_order_no_longer_contradicts():

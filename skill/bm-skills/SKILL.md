@@ -5,7 +5,9 @@ description: 白模（whitebox/blockout）视频全流程制作 Skill——先�
 
 # bm-skills：白模视频制作全流程
 
-> **当前正式版本 2.6.2（2026-12-10）**：固定 FV-03 的远端写帧路线；Git 与独立 ZIP 均带单帧客户端。**只模拟描述，不模拟图像向量**。
+> **当前正式版本 2.7.0（2026-12-15）**：新增兼容 bm-scene-state/1.0 的分块压缩签名归档、断点校验、逐帧曝光摘要，以及只写一份审核面板的可选紧凑 Q0/Q1 帧包。紧凑包会在正式回读时再次解码并逐像素核验原片与候选影片；历史三目录审核包协议保持不变。新增独占准备锁、磁盘预算、盲审哈希及碰撞样本验证工具。它们只做技术校验，不批准视觉或删除既有证据。
+>
+> **2.6.2（2026-12-10）** 固定 FV-03 远端单帧写入路线，独立 ZIP 带客户端。只模拟帧描述，图像必须通过真实向量模型。
 >
 > **2.6.1（2026-12-10）**：随包发布便携 whitebox3d 0.3.1（20 个节点），见 `comfyui/README.md`。仅动作 worker 不依赖本插件。
 >
@@ -209,7 +211,7 @@ Q0 在环境/相机/光线完成后执行；场景制作 Agent 不得自我签�
 
 **用户预览**可以使用 30% 渲染。正式逐帧审核使用原生栅格，打包使用交付尺寸。
 
-**存储纪律（2.0.0 新增，防止 16 GB 复发）**：一镜只保留**一套交付尺寸渲染序列**，中间轮次覆盖同一路径并用 `diagnostics.jsonl` 记版本；**不建 `renders/r2/`、`renders/r3/` 之类的多套帧目录**。对比片一律编码为 mp4，不保留逐帧对比 PNG。原生栅格帧只在交付需要时存在，Q0 像素核对完即删。冻结证据帧上限 2 帧/镜，放 `evidence/<shot_id>/` 并登记哈希。每阶段结束打印目录体积；单项目超过 3 GB 必须有书面理由。详见 `references/frame-package.md` §7。
+**存储纪律（2.0.0 新增，防止 16 GB 复发）**：一镜只保留**一套交付尺寸渲染序列**，中间轮次覆盖同一路径并用 `diagnostics.jsonl` 记版本；**不建 `renders/r2/`、`renders/r3/` 之类的多套帧目录**。对比片一律编码为 mp4，不保留逐帧对比 PNG。原生栅格帧只在交付需要时存在，审核证据只在满足本门 prune 条件并归档回执后释放。冻结证据帧上限 2 帧/镜，放 `evidence/<shot_id>/` 并登记哈希。每阶段结束打印目录体积；单项目超过 3 GB 必须有书面理由。详见 `references/frame-package.md` §7。
 
 **对比形态**：统一为**上白模、下原片**，两块等宽、各自短边 ≥1080，不做画中画、叠化、文字标注。按同一源帧索引配对，不换帧、不补帧。FFmpeg 输入若为 `0=原片、1=白模`，须先对齐尺寸与时间戳，再按 `[whitebox][original]vstack=inputs=2` 拼接。尺寸检查只能确认上下两块的几何形态，不能证明内容顺序；必须查看同帧上、下两块确认。
 
@@ -237,7 +239,7 @@ py -3.12 tools/render_determinism_check.py det/a.png det/b.png --max-diff 0
 
 ### 步骤 5.5｜Q0/Q1 全解码帧审核
 
-同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：`prepare` 会在原生栅格写三套 PNG（source/whitebox/拼接），峰值 ≈ `N×W×H×0.25×3`，工具会打印 `PEAK ESTIMATE` 并在空间不足时拒绝（`--max-peak-gb` 可设硬上限）；`validate` 通过后跑 `frame_review.py prune --manifest … --reviews …` 删除三套 PNG。**prune 只接受正式资格 `eligible` 的审核**，被阻断的轮次默认保留证据（`--allow-blocked` 仅用于显式归档且回执永不放行）；回执同时绑定 manifest 与 reviews 的哈希，删证据后改判词会被拒绝回读。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md`。
+同一独立审核人分别完成 Q0 和 Q1。正式审核使用 `schemas/ai-frame-reviews-v1.2.schema.json`，每门用 `tools/frame_review.py prepare --formal` 准备原生帧对，登记候选与场景签名。**帧对是临时工作集**：默认三套 PNG 以 `N×W×H×12` 字节加证据估算，绑定候选可选 `--compact-frames`，只写上下拼接 PNG 并按 `N×W×H×6` 加证据估算，验证时重新解码两片核对每帧原生 RGB，工具会打印 `PEAK ESTIMATE` 并在空间不足时拒绝（`--max-peak-gb` 可设硬上限）；`validate` 通过后跑 `frame_review.py prune --manifest … --reviews …` 删除三套 PNG。**prune 只接受正式资格 `eligible` 的审核**，被阻断的轮次默认保留证据（`--allow-blocked` 仅用于显式归档且回执永不放行）；回执同时绑定 manifest 与 reviews 的哈希，删证据后改判词会被拒绝回读。Q1 绑定原片逐人清单。`tools/review_journal.py` 支持按帧续审，`tools/frame_review.py validate --require-pass` 生成回执。操作与例子见 `references/candidate-review.md` 和 `tools/scene_archive.py`。
 
 状态为 `aligned / within_tolerance / predicted_continue / needs_repair / unknown`。确认超差问题交给对应制作 Agent 修复；同帧可以同时有待修项和未知项。每轮先重看受影响帧段和邻帧，最终 pass 前对该门重新覆盖全部解码帧。5% 是场景测量目标，不是角色动作的统一百分比。被遮挡或低置信度细节有依据地预测可继续并披露；`unknown` 无法判断时不得伪装通过。审核 Agent 不制作、不修复，不替用户声明最终 `visual_pass`。
 
@@ -354,7 +356,7 @@ py -3.12 tools/render_determinism_check.py det/a.png det/b.png --max-diff 0
 
 - 逐人源片观察与姿势回放 → `references/character-observation-practice.md`。动作修改范围和项目回归 → `references/action-editing-evidence.md`。
 - R1/R2 制作反馈实片对照与局限 → `references/production-feedback-r1-r2.md`。
-- 窗口、坐标系和帧起点 → `references/contact-and-time-evidence.md`。绑定候选和逐人审核 → `references/candidate-review.md`。
+- 窗口、坐标系和帧起点 → `references/contact-and-time-evidence.md`。绑定候选和逐人审核 → `references/candidate-review.md` 和 `tools/scene_archive.py`。
 - 按镜头派工、预览、正式候选与父工程 → `references/shot-handoff-practice.md`。审核中断、暂存和续审 → `references/review-journal.md`。
 - 独立盲审板、标注图等额外输入的冻结、回读与判词关联 → `references/review-evidence.md`、`tools/review_evidence.py`。
 - 旧双模块证据、动作适配及首轮研究归档 → `references/production-frame-contract.md`、`references/l3-motion-adapter.md`、`references/research-20261118.md`。
@@ -366,3 +368,6 @@ py -3.12 tools/render_determinism_check.py det/a.png det/b.png --max-diff 0
 - **任何"这个数该是多少 / 这个流程该怎么走"的问题 → `references/decision-register.md`（每个议题只有一个现行答案，附废止清单与编号消歧）。冲突时以它为准。**
 - **要把知识库（WeKnora）与仓库对齐、或上传/巡检 → `references/knowledge-governance.md`（三代混存的处置、先删后传、SHA 回读、巡检四项）。**
 - **要把可计算环节放进 ComfyUI 一张工作流跑（候选通道，需用户批准）→ `references/comfyui-pipeline.md`（17 个「3D白膜节点」、可跑/不可跑清单、锁版本与证据要求、已知坑）。**
+
+- 版本化的项目范围和量测约定见 `references/project-decisions-20261209.md`。
+- 车辆接触、盲审与增量渲染操作见 `references/production-integrity.md`。

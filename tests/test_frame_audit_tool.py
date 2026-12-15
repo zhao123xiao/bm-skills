@@ -18,7 +18,7 @@ def test_frame_audit_tool_compiles_and_has_gate_contract():
     for token in ("--wall-tol", "--floor-tol", "--contact-tol", "--jump-tol",
                   "--cut-index0", "CONFIG_ERROR", "max_deviation_m",
                   "--contact-json", "scene.frame_start", "semantic_state",
-                  '"unknown" if not windows', "--require-complete",
+                  '"unknown" if (not windows or any(x["tolerance_m"] is None', "--require-complete",
                   "--diagnostic", '"strict"', '"diagnostic"',
                   '3 if incomplete and not args.diagnostic else 0',
                   "inside point", "scope", "exit_code", "read_only"):

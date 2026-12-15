@@ -7,7 +7,11 @@
 在 Blender 打开要审核的工程，使用项目的实际集合名。示例中 Environment 包含可影响构图的场景、交互道具及灯；Characters 只含角色。只写新证据目录，不保存原工程。
 
 ~~~bash
+# 默认 JSON 保持原 bm-scene-state/1.0 字节协议。
 blender -b candidate.blend --python-exit-code 1 -P tools/scene_state.py -- --environment Environment --exclude-collection Characters --output scene-state.json --audit scene-source.json
+# 可选 BMSTATE/1：严格互斥、验证后续写；不要把 .part 视作完成回执。
+blender -b candidate.blend --python-exit-code 1 -P tools/scene_state.py -- --environment Environment --exclude-collection Characters --output scene-state.bms --audit scene-source.json --archive --max-bytes 8000000000
+# 仅在确认工程与外部资产哈希未变时，从同一输出续写：加 --resume。
 ~~~
 
 同一门的场景快照、渲染片和父工程由统筹核对。保存旁证 scene-source.json；它记录工程哈希，和两门之间可比较的环境/机位签名分开。相机、灯具、琴凳或前景遮挡不应被漏出采集范围。签名不证明清单以外的内容，不能替代画面对照。
@@ -18,6 +22,9 @@ Q1 的 actor-scope.json 来自测绘时的原片观察，根字段为 source_vid
 
 ~~~bash
 python tools/frame_review.py prepare --formal --source original.mp4 --render q0.mp4 --shots shots.json --gate Q0_scene --candidate-id R1 --scene-state scene-state.json --out review/Q0-R1
+# 可选紧凑原生画幅审核包：每帧只存一张上下对照图，保留逐帧检查点。
+python tools/frame_review.py prepare --formal --source original.mp4 --render q0.mp4 --shots shots.json --gate Q0_scene --candidate-id R1 --scene-state scene-state.bms --compact-frames --max-peak-gb 20 --out review/Q0-R1-compact
+# validate 增加 --ffmpeg 若 FFmpeg 不在 PATH；会重新解码两片并核每帧原生 RGB 和上下图像素。
 python tools/frame_review.py prepare --formal --source original.mp4 --render q1.mp4 --shots shots.json --gate Q1_character --candidate-id R2 --scene-state scene-state-R2.json --actor-scope actor-scope.json --out review/Q1-R2
 ~~~
 
@@ -25,7 +32,7 @@ Q0/Q1 各用实际候选和自己的渲染；若 R2 改了机位，它的旧 Q0 
 
 ### 快照与镜头表怎样随审核移交
 
-从 1.4.1 起，正式帧包包含创建时的 `scene-state.json`、`shots.json`，Q1 还包含 `actor-scope.json`。正式验证使用包内原字节，重新核对文件哈希、场景签名、帧数、帧号、帧率、镜头范围。原始 `.blend` 的来源回执单独保留，快照不证明制作人选择的场景范围完整。日后挪动工作目录时注意：本次只封存两项元数据；原片及候选视频仍需可按清单路径读取并匹配哈希。
+从 1.4.1 起，正式帧包包含创建时的 `scene-state.json`（压缩归档使用 `scene-state.bms`）、`shots.json`，Q1 还包含 `actor-scope.json`。正式验证使用包内原字节，重新核对文件哈希、场景签名、帧数、帧号、帧率、镜头范围。原始 `.blend` 的来源回执单独保留，快照不证明制作人选择的场景范围完整。日后挪动工作目录时注意：本次只封存两项元数据；原片及候选视频仍需可按清单路径读取并匹配哈希。
 
 候选包内证据标记为 `bm-review-evidence/1`；独立返修材料使用 `bm-review-evidence-bundle/1.0`，对应判词与索引见 `references/review-evidence.md`，两种协议可由此互相查阅。
 
@@ -71,3 +78,12 @@ python tools/frame_review.py validate --manifest review/Q1-R2/manifest.json --re
 ## 依据与迁移范围
 
 CVAT 的[公开导出实现](https://github.com/cvat-ai/cvat/blob/develop/cvat/apps/dataset_manager/formats/cvat.py)分轨保存可见性，区分遮挡和出画。HOTA [作者论文](https://arxiv.org/abs/2009.07736)和 [TrackEval 实现](https://github.com/JonathonLuiten/TrackEval/blob/master/trackeval/metrics/hota.py)把检出与身份关联分开衡量。本技能借用的是“帧覆盖和人物身份覆盖应当分别核验”的结构，没有采用 HOTA 数值、自动检测或数据集精度作为白模通过标准。多人表演与动作观察实例另见 references/character-observation-practice.md。
+
+
+## 紧凑帧包和存储回执（2.7.0）
+
+- `scene_state.py --archive` 写入 BMSTATE/1：规范 JSON 每帧单独 zlib 压缩、内容块校验、帧序校验、源 Blend 与外部图片/库身份、工具哈希、动态曝光摘要。其逻辑 `scene_signature` 与旧 JSON 状态对象一致，独立文件校验值另记。旧 JSON 默认路径、协议和哈希保持原样。只有经验证 `.part` 的完整帧块才复用；不完整尾块会在同一受锁归档中重算，不匹配的身份停止。现有 `.partial`、`.writing` 或审核文件由操作者检查，不自动删。
+- 正式审核仍自包含候选证据。归档包将 `scene-state.bms` 和 `shots.json` 分块复制/写时复制，按工作空间估算证据和峰值，启用跨进程写锁。审核目录需为空；中断文件不被悄悄抹去。
+- `--compact-frames` 是明确 opt-in，仅与绑定候选和原视频解码兼用。每帧只存一份原生上下对照 PNG，并有身份锁定的逐帧日志和原子帧写入。验证会重新解码原片和候选视频，比较两个 RGB 面板、数量和尺寸。准备时核查 PTS，回读时绑定原视频哈希。中断后按已提交帧哈希重用；孤立帧先逐像素核对；身份变更拒绝续接。不得从紧凑包推断它通过视觉审核。
+- 空间估算上限按四个 RGB 画面（两张单图和一张双面板）或一份双面板证据的近无压缩容量估算，另要求 15% 可用空间余量。`--max-peak-gb` 限制预估峰值，紧凑模式另对 PNG 和打包附件执行累计预算检查。日志、文件系统开销和元数据应另留余量。额外使用 FFmpeg 解码不改变源视频和审核判词。
+- `production_checks.py` 提供冻结文件、盲审映射、哈希、评分时序、碰撞阳性对照与闭合网格点内判断；`render_cache.py` 只有显式逐帧依赖可用时才跨候选复用，D0 始终执行两次独立渲染。

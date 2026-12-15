@@ -14,10 +14,17 @@ import unittest
 from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'scripts/frame_write'))
+# Separate the two standalone scripts named common.py during whole-tree collection.
+_previous_common = sys.modules.pop('common', None)
 import common as c
 import one_frame as cli
 import receipt_service as srv
 import mcp_stdio as mcp
+sys.path.pop(0)
+if _previous_common is not None:
+    sys.modules['common'] = _previous_common
+else:
+    sys.modules.pop('common')
 
 
 class Contract(unittest.TestCase):

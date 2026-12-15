@@ -15,7 +15,8 @@ SPEC.loader.exec_module(camera_plan_check)
 def test_legacy_camera_plan_shape_is_accepted_with_unknown_evidence():
     plan = json.loads((ROOT / "tests" / "camera-plan.json").read_text(encoding="utf-8"))
     result = camera_plan_check.check_plan(plan)
-    assert result["status"] == "pass_with_unknowns"
+    assert result["status"] == "structurally_valid_with_unknowns"
+    assert "structure only" in result["check_scope"]
     assert result["execution_fields"] == {"shots": 1, "keys": 2}
     assert "shot_001.freedom" in result["camera_evidence_unknown"]
 
@@ -31,7 +32,8 @@ def test_camera_metadata_can_mix_measured_and_unknown_values():
         "keys": [{"frame": 0, "location": [0, -7, 2], "look_at": [0, 0, 1], "lens_mm": 42}],
     }
     result = camera_plan_check.check_plan(plan)
-    assert result["status"] == "pass_with_unknowns"
+    assert result["status"] == "structurally_valid_with_unknowns"
+    assert "structure only" in result["check_scope"]
     assert "S1.focal_mm" in result["camera_evidence_unknown"]
 
 

@@ -4,7 +4,8 @@ import json
 import re
 from pathlib import Path
 from fractions import Fraction
-from scene_state import PROTOCOL as SCENE_PROTOCOL, digest as scene_digest
+from scene_state import digest as scene_digest
+from scene_archive import read_scene
 
 PROTOCOL_12 = 'bm-ai-frame-review/1.2'
 CHARACTER = ('character_pose', 'action_timing', 'contact_occlusion')
@@ -14,6 +15,10 @@ ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}')
 
 
 def state_digest_invalid(state, doc, source):
+    return scene_digest(state) != doc.get('scene_signature') or invalid_timeline(state, source)
+
+
+def invalid_timeline(state, source):
     t, scope, frames = state.get('timeline'), state.get('scope'), state.get('frames')
     if not isinstance(t, dict) or not isinstance(scope, dict) or not isinstance(frames, list):
         return True
@@ -21,7 +26,7 @@ def state_digest_invalid(state, doc, source):
     start = t.get('frame_start')
     if type(start) is not int or type(t.get('fps_num')) is not int or type(t.get('fps_den')) is not int or t['fps_den'] <= 0:
         return True
-    return (scene_digest(state) != doc.get('scene_signature') or not scope.get('environment_collections') or
+    return (not scope.get('environment_collections') or
             t.get('frame_count') != n or t.get('frame_step') != 1 or t.get('frame_end') != start+n-1 or
             t.get('frame_indices') != list(range(start,start+n)) or len(frames) != n or
             any(not isinstance(f,dict) or f.get('frame') != start+i or not f.get('camera') for i,f in enumerate(frames)) or
@@ -36,16 +41,8 @@ def read_contract(args, source, shots, shots_hash):
         return None
     if not args.gate or not cid or not ID.fullmatch(cid) or not state:
         raise ValueError('bound review requires --gate, --candidate-id and --scene-state')
-    state_bytes = Path(state).read_bytes()
-    state_data = json.loads(state_bytes)
-    if not isinstance(state_data, dict) or state_data.get('protocol') != SCENE_PROTOCOL:
-        raise ValueError('scene-state must be a measured bm-scene-state/1.0 file; run tools/scene_state.py')
-    state = state_data.get('state')
-    if not isinstance(state, dict) or state.get('protocol') != SCENE_PROTOCOL or state_digest_invalid(state, state_data, source):
-        raise ValueError('scene-state signature, declared scope or measured timeline does not match source')
-    contract = {'protocol': PROTOCOL_12, 'candidate_id': cid, 'scene_signature': state_data['scene_signature'],
-                'scene_state_file_sha256': hashlib.sha256(state_bytes).hexdigest(),
-                'shots_sha256': shots_hash}
+    binding = read_scene(Path(state), source)
+    contract = {'protocol': PROTOCOL_12, 'candidate_id': cid, **binding, 'shots_sha256': shots_hash}
     if args.gate == 'Q1_character':
         if not scope_path:
             raise ValueError('Q1 requires --actor-scope from source observation')

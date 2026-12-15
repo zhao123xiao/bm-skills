@@ -147,7 +147,6 @@ def _geometry_state(obj, depsgraph):
     if mesh is None:
         return None
     try:
-        matrix = evaluated.matrix_world
         vertices = [_value(vertex.co) for vertex in mesh.vertices]
         polygons = [[list(poly.vertices), poly.material_index] for poly in mesh.polygons]
         geometry = {"vertices": vertices, "polygons": polygons}
@@ -158,7 +157,7 @@ def _geometry_state(obj, depsgraph):
         evaluated.to_mesh_clear()
 
 
-def build_scene_state(bpy, environment_names: list[str], excluded_names: list[str]):
+def scene_plan(bpy, environment_names: list[str], excluded_names: list[str]):
     scene = bpy.context.scene
     collections = {collection.name: collection for collection in bpy.data.collections}
     missing = sorted(set(environment_names + excluded_names) - collections.keys())
@@ -212,8 +211,7 @@ def build_scene_state(bpy, environment_names: list[str], excluded_names: list[st
                 "frame_step": scene.frame_step, "frame_count": len(frame_indices),
                 "fps_num": frame_rate.numerator, "fps_den": frame_rate.denominator,
                 "frame_indices": frame_indices}
-    frames = []
-    for frame in frame_indices:
+    def measure(frame):
         scene.frame_set(frame)
         depsgraph = bpy.context.evaluated_depsgraph_get()
         camera_markers = [marker for marker in markers if marker.frame <= frame and marker.camera]
@@ -234,13 +232,57 @@ def build_scene_state(bpy, environment_names: list[str], excluded_names: list[st
                 row["display_type"] = obj.empty_display_type
                 row["display_size"] = _float(obj.empty_display_size)
             frame_objects.append(row)
-        frames.append({"frame": frame,
+        return {"frame": frame,
                        "camera": _camera_state(camera_eval),
-                       "objects": frame_objects})
+                       "objects": frame_objects}, _float(scene.view_settings.exposure)
     return {"protocol": PROTOCOL, "scope": {"environment_collections": sorted(environment_names),
                                                "excluded_collections": sorted(excluded_names),
                                                "object_count": len(objects)},
-            "timeline": timeline, "scene": scene_settings, "camera_cuts": cuts, "frames": frames}
+            "timeline": timeline, "scene": scene_settings, "camera_cuts": cuts}, measure
+
+
+def build_scene_state(bpy, environment_names, excluded_names):
+    meta, measure = scene_plan(bpy, environment_names, excluded_names)
+    return dict(meta, frames=[measure(i)[0] for i in meta['timeline']['frame_indices']])
+
+
+def archive_scene(bpy, source, args):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from scene_archive import write_archive
+    def inputs():
+        external = {}
+        for lib in bpy.data.libraries:
+            external['lib:' + lib.name] = file_digest(_external_path(bpy, lib.filepath))
+        for image in bpy.data.images:
+            if image.source == 'FILE' and image.filepath and not image.packed_file:
+                external['image:' + image.name] = _image_digest(bpy,image)
+        return {'blend_sha256':file_digest(source), 'blender':bpy.app.version_string,
+                'external':external,'tool':file_digest(Path(__file__)),
+                'storage':file_digest(Path(__file__).with_name('scene_archive.py'))}
+    identity = inputs()
+    def guard():
+        if identity != inputs():
+            raise ValueError('candidate or dependencies changed during evaluation')
+    meta, measure = scene_plan(bpy, args.environment, args.exclude_collection)
+    scene = bpy.context.scene
+    initial = scene.frame_current
+    try:
+        result = write_archive(args.output, meta, identity, measure, resume=args.resume,
+                               max_bytes=args.max_bytes,guard=guard)
+    finally:
+        scene.frame_set(initial)
+    audit = dict(result,protocol='bm-scene-state-source-audit/1.0',source_blend=str(source),
+                 scope=meta['scope'],storage='BMSTATE/1',frames=meta['timeline']['frame_count'])
+    if args.audit.exists():
+        prior=json.loads(args.audit.read_bytes())
+        if not args.resume or any(prior.get(k)!=v for k,v in audit.items() if k not in ('written_bytes','reused_frames')):
+            raise ValueError('different audit already exists')
+    else:
+        args.audit.parent.mkdir(parents=True,exist_ok=True)
+        with args.audit.open('xb') as f:
+            f.write(canonical_bytes(audit)+b'\n')
+    print(json.dumps(result,sort_keys=True))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -251,6 +293,9 @@ def main(argv=None) -> int:
                         help="explicit environment collection; repeat as needed")
     parser.add_argument("--exclude-collection", action="append", default=[], metavar="COLLECTION",
                         help="explicitly excluded collection; repeat as needed")
+    parser.add_argument('--archive', action='store_true',help='write a compressed, verifiable scene archive')
+    parser.add_argument('--resume',action='store_true',help='verify committed frames and continue an archive')
+    parser.add_argument('--max-bytes',type=int,help='hard archive size limit, including resumed data')
     args = parser.parse_args(argv if argv is not None else sys.argv[sys.argv.index("--") + 1:])
     try:
         import bpy
@@ -258,6 +303,14 @@ def main(argv=None) -> int:
         source = Path(bpy.data.filepath).resolve()
         if not source.is_file():
             raise ValueError("Blender must open a saved candidate .blend file")
+        if len({source,args.output.resolve(),args.audit.resolve()}) != 3:
+            raise ValueError('source, archive and audit must be distinct')
+        if args.archive:
+            if args.audit.exists() and not args.resume:
+                raise FileExistsError(args.audit)
+            return archive_scene(bpy, source, args)
+        if args.resume or args.max_bytes is not None:
+            raise ValueError('--resume and --max-bytes require --archive')
         state = build_scene_state(bpy, args.environment, args.exclude_collection)
         signature = digest(state)
         document = {"protocol": PROTOCOL, "scene_signature": signature, "state": state}

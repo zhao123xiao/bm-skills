@@ -190,7 +190,7 @@ def summarize(data: dict, input_dir: str | Path = ".") -> dict:
                     issues["Q1"].append("Q0/Q1 source_video_sha256 differs")
                 if receipts["Q0"].get("shots_sha256") != receipts["Q1"].get("shots_sha256"):
                     issues["Q1"].append("Q0/Q1 shots_sha256 differs")
-                for field in ("frames_expected", "frames_reviewed", "coverage"):
+                for field in ("frames_expected", "frames_reviewed", "coverage", "exposure_sha256"):
                     if receipts["Q0"].get(field) != receipts["Q1"].get(field):
                         issues["Q1"].append(f"Q0/Q1 {field} differs")
             formal = (candidate.get("kind") == "formal" and shot.get("m0", {}).get("status") == "ready" and
