@@ -22,10 +22,9 @@ Sample file (JSON) for named regions, coordinates in native pixels::
 Roles: ``lit``, ``shadow``, ``mid``, ``highlight``, ``black``. One ``lit`` and one
 ``shadow`` region are enough to compute ``shadow_to_lit_ratio``.
 
-Project thresholds (documented in ``references/lighting-calibration.md``):
-region mean luminance |delta| <= 10%, shadow/lit ratio |delta| <= 15% relative,
-black level |delta| <= 6/255, highlight |delta| <= 8/255. These are project targets,
-not a physical measurement of the original lighting rig.
+Pass/fail thresholds are supplied by the current project with ``--thresholds``.
+Without project thresholds this tool reports measurements and returns an
+``unable_to_determine`` verdict. It does not infer an acceptance target.
 """
 from __future__ import annotations
 
@@ -40,12 +39,12 @@ import numpy as np
 from PIL import Image
 
 ROLES = ("lit", "shadow", "mid", "highlight", "black")
-THRESHOLDS = {
-    "region_mean_pct": 10.0,
-    "shadow_to_lit_ratio_pct": 15.0,
-    "black_level_abs": 6.0,
-    "highlight_abs": 8.0,
-    "contrast_stops_abs": 0.5,
+THRESHOLD_KEYS = {
+    "region_mean_pct",
+    "shadow_to_lit_ratio_pct",
+    "black_level_abs",
+    "highlight_abs",
+    "contrast_stops_abs",
 }
 
 
@@ -152,61 +151,97 @@ def pct_delta(reference: float, value: float) -> float | None:
     return (value - reference) / reference * 100.0
 
 
-def compare(source: dict[str, Any], render: dict[str, Any]) -> dict[str, Any]:
+def load_thresholds(path: Path | None) -> dict[str, float] | None:
+    """Load the current project's thresholds. None means report-only, never pass."""
+    if path is None:
+        return None
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ProbeError(f"cannot read threshold file: {exc}") from None
+    values = document.get("thresholds") if isinstance(document, dict) and "thresholds" in document else document
+    if not isinstance(values, dict) or not values:
+        raise ProbeError("threshold file must contain a non-empty object of project limits")
+    unknown = set(values) - THRESHOLD_KEYS
+    if unknown:
+        raise ProbeError(f"unknown threshold keys: {sorted(unknown)}")
+    normalized = {}
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ProbeError(f"threshold {name} must be a finite non-negative number")
+        normalized[name] = float(value)
+    return normalized
+
+
+def compare(source: dict[str, Any], render: dict[str, Any],
+            thresholds: dict[str, float] | None = None) -> dict[str, Any]:
+    thresholds = dict(thresholds) if thresholds is not None else None
     global_rows = {}
+    checks = {}
+    unknown = []
+    failures = []
+
+    def assess(name: str, metric: float | None, limit_key: str, unit: str) -> str:
+        if thresholds is None or limit_key not in thresholds or metric is None:
+            unknown.append(name)
+            return "unknown"
+        limit = thresholds[limit_key]
+        if abs(metric) > limit:
+            failures.append(f"{name} differs by {metric:+.3f}{unit} (project limit {limit:g}{unit})")
+            return "fail"
+        return "pass"
+
+    global_limits = {
+        "black_level_p1": ("black_level_abs", "/255"),
+        "highlight_p99": ("highlight_abs", "/255"),
+        "contrast_stops_p10_p90": ("contrast_stops_abs", " stops"),
+    }
     for key in ("black_level_p1", "shadow_p10", "median_p50", "highlight_p99", "contrast_stops_p10_p90"):
         reference = source["global"][key]
         value = render["global"][key]
-        global_rows[key] = {
-            "source": reference,
-            "render": value,
-            "delta": value - reference,
-            "delta_pct": pct_delta(reference, value),
-        }
+        row = {"source": reference, "render": value, "delta": value - reference,
+               "delta_pct": pct_delta(reference, value)}
+        if key in global_limits:
+            limit_key, unit = global_limits[key]
+            row["status"] = assess(key, row["delta"], limit_key, unit)
+            checks[key] = row["status"]
+        global_rows[key] = row
+
     region_rows = {}
     for name, source_region in source["regions"].items():
         render_region = render["regions"].get(name)
         if render_region is None:
-            region_rows[name] = {"error": "region missing in render"}
+            region_rows[name] = {"error": "region missing in render", "status": "unknown"}
+            checks[f"region:{name}"] = assess(f"region:{name}", None, "region_mean_pct", "%")
             continue
-        region_rows[name] = {
+        row = {
             "role": source_region["role"],
             "source_mean": source_region["mean"],
             "render_mean": render_region["mean"],
             "delta": render_region["mean"] - source_region["mean"],
             "delta_pct": pct_delta(source_region["mean"], render_region["mean"]),
         }
-    ratio = {
-        "source": source.get("shadow_to_lit_ratio"),
-        "render": render.get("shadow_to_lit_ratio"),
-    }
+        row["status"] = assess(f"region:{name}", row["delta_pct"], "region_mean_pct", "%")
+        checks[f"region:{name}"] = row["status"]
+        region_rows[name] = row
+
+    ratio = {"source": source.get("shadow_to_lit_ratio"), "render": render.get("shadow_to_lit_ratio")}
     if ratio["source"] is not None and ratio["render"] is not None:
         ratio["delta"] = ratio["render"] - ratio["source"]
         ratio["delta_pct"] = pct_delta(ratio["source"], ratio["render"])
+        ratio["status"] = assess("shadow_to_lit_ratio", ratio["delta_pct"],
+                                 "shadow_to_lit_ratio_pct", "%")
+        checks["shadow_to_lit_ratio"] = ratio["status"]
 
-    failures = []
-    if abs(global_rows["black_level_p1"]["delta"]) > THRESHOLDS["black_level_abs"]:
-        failures.append(f"black level differs by {global_rows['black_level_p1']['delta']:+.1f}/255 "
-                        f"(limit {THRESHOLDS['black_level_abs']})")
-    if abs(global_rows["highlight_p99"]["delta"]) > THRESHOLDS["highlight_abs"]:
-        failures.append(f"highlight differs by {global_rows['highlight_p99']['delta']:+.1f}/255 "
-                        f"(limit {THRESHOLDS['highlight_abs']})")
-    if abs(global_rows["contrast_stops_p10_p90"]["delta"]) > THRESHOLDS["contrast_stops_abs"]:
-        failures.append(f"contrast differs by {global_rows['contrast_stops_p10_p90']['delta']:+.2f} stops "
-                        f"(limit {THRESHOLDS['contrast_stops_abs']})")
-    if ratio.get("delta_pct") is not None and abs(ratio["delta_pct"]) > THRESHOLDS["shadow_to_lit_ratio_pct"]:
-        failures.append(f"shadow/lit ratio differs by {ratio['delta_pct']:+.1f}% "
-                        f"(limit {THRESHOLDS['shadow_to_lit_ratio_pct']}%)")
-    for name, row in region_rows.items():
-        if row.get("delta_pct") is not None and abs(row["delta_pct"]) > THRESHOLDS["region_mean_pct"]:
-            failures.append(f"region {name} differs by {row['delta_pct']:+.1f}% "
-                            f"(limit {THRESHOLDS['region_mean_pct']}%)")
+    verdict = "needs_repair" if failures else "unable_to_determine" if unknown else "pass"
     return {
-        "thresholds": THRESHOLDS,
+        "thresholds": thresholds,
+        "checks": checks,
+        "unjudged_metrics": unknown,
         "global": global_rows,
         "regions": region_rows,
         "shadow_to_lit_ratio": ratio,
-        "verdict": "pass" if not failures else "needs_repair",
+        "verdict": verdict,
         "failures": failures,
     }
 
@@ -278,13 +313,18 @@ def format_compare(comparison: dict[str, Any]) -> str:
     if ratio.get("delta_pct") is not None:
         lines.append(f"{'shadow/lit ratio':<24} {ratio['source']:9.3f} {ratio['render']:10.3f} "
                      f"{ratio['delta']:+9.3f} {ratio['delta_pct']:+9.1f}")
+    if comparison.get("thresholds") is not None:
+        lines.append("project thresholds: " + json.dumps(comparison["thresholds"], ensure_ascii=False, sort_keys=True))
+    if comparison.get("unjudged_metrics"):
+        lines.append("unable to determine: " + ", ".join(comparison["unjudged_metrics"]))
     lines.append(f"verdict: {comparison['verdict']}")
     for failure in comparison["failures"]:
         lines.append(f"  FAIL: {failure}")
     return "\n".join(lines)
 
 
-def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
+def batch(args: argparse.Namespace, regions: list[dict[str, Any]],
+          thresholds: dict[str, float] | None = None) -> int:
     """Frame-sequence comparison: the unit of lighting acceptance is the whole shot.
 
     Requires that source and render are already registered frame-by-frame (same
@@ -322,7 +362,7 @@ def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
         if (source["width"], source["height"]) != (render["width"], render["height"]):
             raise ProbeError(f"raster mismatch at frame {index}: {source['width']}x{source['height']} vs "
                              f"{render['width']}x{render['height']}")
-        comparison = compare(source, render)
+        comparison = compare(source, render, thresholds)
         rows.append({"index": index, "source": source, "render": render, "comparison": comparison})
 
     if not rows:
@@ -340,16 +380,19 @@ def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
             "delta_pct": pct_delta(source_mean, render_mean),
             "mae": float(np.mean([abs(row["comparison"]["global"][key]["delta"]) for row in rows])),
         }
-    failing = [row["index"] for row in rows if row["comparison"]["verdict"] != "pass"]
+    failing = [row["index"] for row in rows if row["comparison"]["verdict"] == "needs_repair"]
+    undetermined = [row["index"] for row in rows if row["comparison"]["verdict"] == "unable_to_determine"]
+    verdict = "needs_repair" if failing else "unable_to_determine" if undetermined or missing else "pass"
     aggregate = {
         "frames_compared": len(rows),
         "frames_missing": missing,
         "failing_frames": failing,
+        "undetermined_frames": undetermined,
         "metrics": aggregate_metrics,
-        "verdict": "pass" if not failing else "needs_repair",
-        "note": "distribution comparison only; registration, camera and receiving-surface identity are NOT verified here",
+        "verdict": verdict,
+        "note": "measurements only where project thresholds are absent; registration, camera and receiving-surface identity are NOT verified here",
     }
-    document = {"mode": "batch", "thresholds": THRESHOLDS, "aggregate": aggregate,
+    document = {"mode": "batch", "thresholds": thresholds, "aggregate": aggregate,
                 "frames": [{"index": row["index"], "comparison": row["comparison"]} for row in rows]}
 
     if args.csv:
@@ -371,6 +414,7 @@ def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
             pct = "" if value["delta_pct"] is None else f"{value['delta_pct']:+.1f}"
             lines.append(f"| {key} | {value['source_mean']:.2f} | {value['render_mean']:.2f} | {pct} | {value['mae']:.2f} |")
         lines += ["", f"- failing frames: {len(failing)}" + (f" (first: {failing[:8]})" if failing else ""),
+                  f"- undetermined frames: {len(undetermined)}",
                   f"- verdict: **{aggregate['verdict']}**"]
         Path(args.report).expanduser().write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -380,14 +424,14 @@ def batch(args: argparse.Namespace, regions: list[dict[str, Any]]) -> int:
         value = aggregate_metrics[key]
         pct = "" if value["delta_pct"] is None else f"{value['delta_pct']:+.1f}"
         print(f"{key:<24} {value['source_mean']:9.2f} {value['render_mean']:10.2f} {pct:>9} {value['mae']:9.2f}")
-    print(f"failing frames: {len(failing)}  verdict: {aggregate['verdict']}")
+    print(f"failing frames: {len(failing)}  undetermined frames: {len(undetermined)}  verdict: {aggregate['verdict']}")
     if missing:
         print(f"WARN: {len(missing)} frame(s) missing; first: {missing[0]}")
     if args.out:
         Path(args.out).expanduser().write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n",
                                                encoding="utf-8")
         print(f"report: {args.out}")
-    return 0 if aggregate["verdict"] == "pass" else 1
+    return 0 if aggregate["verdict"] == "pass" else 1 if aggregate["verdict"] == "needs_repair" else 3
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -396,6 +440,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", help="source frame for compare mode")
     parser.add_argument("--render", help="whitebox render frame for compare mode")
     parser.add_argument("--samples", help="region JSON: {regions:[{name,rect,role}]}")
+    parser.add_argument("--thresholds", help="current project threshold JSON; without it, comparison is measurement-only")
     parser.add_argument("--out", help="write JSON report here")
     parser.add_argument("--plan-out", help="with compare: write first-order lighting plan here")
     batch_group = parser.add_argument_group("batch (whole-shot) mode")
@@ -413,10 +458,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         regions = load_regions(Path(args.samples).expanduser().resolve() if args.samples else None)
+        thresholds = load_thresholds(Path(args.thresholds).expanduser().resolve() if args.thresholds else None)
         if args.source_dir or args.render_dir:
             if not (args.source_dir and args.render_dir):
                 raise ProbeError("batch mode needs both --source-dir and --render-dir")
-            return batch(args, regions)
+            return batch(args, regions, thresholds)
         if args.image:
             document = {"mode": "single", "measurement": measure(Path(args.image).expanduser().resolve(), regions)}
             print(format_single(document["measurement"]))
@@ -426,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
             if (source["width"], source["height"]) != (render["width"], render["height"]):
                 raise ProbeError(f"raster mismatch: source {source['width']}x{source['height']} vs "
                                  f"render {render['width']}x{render['height']}; compare at the same size")
-            comparison = compare(source, render)
+            comparison = compare(source, render, thresholds)
             document = {"mode": "compare", "source": source, "render": render, "comparison": comparison}
             print(format_compare(comparison))
             if args.plan_out:
@@ -440,7 +486,8 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.out).expanduser().write_text(
                 json.dumps(document, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             print(f"report: {args.out}")
-        return 0 if document.get("comparison", {}).get("verdict", "pass") == "pass" else 1
+        verdict = document.get("comparison", {}).get("verdict", "pass")
+        return 0 if verdict == "pass" else 1 if verdict == "needs_repair" else 3
     except ProbeError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

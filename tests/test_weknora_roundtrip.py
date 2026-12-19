@@ -255,7 +255,7 @@ class OfflineFlow(unittest.TestCase):
         self.assertEqual(len(self.s.docs), N)
         self.assertEqual(self.s.sizes, {1, 2, 3})
         handoff = read(self.root / "handoff.json")
-        self.assertEqual(handoff["keyframes"], [0, 109, 110, 189, 190, 229])
+        self.assertEqual(handoff["keyframes"], [0, N // 3 - 1, N // 3, 2 * N // 3 - 1, 2 * N // 3, N - 1])
         with (
             patch.object(compare.ing, "kb_id_by_name", return_value=K),
             patch.object(
@@ -270,7 +270,15 @@ class OfflineFlow(unittest.TestCase):
                 ],
             ),
             patch.object(compare.ing.wbenv, "api_mode", return_value=False),
+            patch.object(compare.ing.wbenv, "load_env", return_value=(
+                {**compare.ing.wbenv.DEFAULT_ENV, "tenant_id": "synthetic-tenant",
+                 "weknora_token_file": "synthetic-token", "embed_token_file": "synthetic-embedding-token",
+                 "embed_model_id": "synthetic-model", "embed_model_name": "synthetic-model",
+                 "embed_dim": 2048, "app_container": "synthetic-app", "db_container": "synthetic-db",
+                 "db_name": "synthetic-db", "out_root": str(self.root / "host-output")},
+                "synthetic fixture")),
         ):
+            compare.ing.configure(str(self.root / "video.json"))
             compare.compare(handoff)
         for f in self.root.rglob("*.json*"):
             self.assertNotIn(SECRET, f.read_text())

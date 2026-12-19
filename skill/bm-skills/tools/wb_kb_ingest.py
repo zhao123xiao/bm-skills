@@ -1,8 +1,8 @@
 """白模拆帧第一步 · 全帧入库（固定流程）：每个视频一个 WeKnora 知识库，全帧原图 + 图像向量，描述固定为占位名。
 
-API 模式要求 --config 和 BM_WEKNORA_*。先用 --first-only 核验首帧，--verify-only 只读恢复。
-以下为 host 模式。每个视频只改下面「视频配置」5 项（或用 --config <video.json>），然后直接运行：
-    <venv313>\\Scripts\\python.exe -I <bm-skills>\\tools\\wb_kb_ingest.py [--config video.json] [--env wb-env.json]
+每次运行都必须显式提供当前视频的 --config。API 模式还需 BM_WEKNORA_*。
+先用 --first-only 核验首帧，--verify-only 只读恢复：
+    <venv313>/Scripts/python.exe -I <bm-skills>/tools/wb_kb_ingest.py --config video.json [--env wb-env.json]
 可选参数：
     --dry-run      只检查（帧数/帧号/知识库/占位模型/已入库情况），不上传
     --verify-only  不上传，只做验收
@@ -21,16 +21,6 @@ API 模式要求 --config 和 BM_WEKNORA_*。先用 --first-only 核验首帧，
 
 令牌只从本机文件读取，从不打印。退出码：0 全部通过 / 1 出错 / 2 配置或帧包不符 / 3 验收不完整
 """
-# ============================ 视频配置（每个视频改这里，或用 --config） ============================
-VIDEO_NAME = "白膜-海上钢琴师-ET尹希乐-11"            # 知识库名 = 视频名
-TOTAL_FRAMES = 230                                     # 帧包实际帧数必须与此一致
-FRAME_PKG = r"D:\3D-test\test-step1-20261201\pkg"     # 帧包目录（含 frames\all-frames）
-CUTS = [110, 190]                                      # 切点帧号（镜头首帧）→ 镜头号 S01/S02/S03…
-LABEL_PREFIX = "海上钢琴师白膜参考"                     # 占位名 = 前缀 + 帧号（000 起，位数按总帧数）；可留空用默认
-# ================================================================================================
-_HEADER = {"video_name": VIDEO_NAME, "total_frames": TOTAL_FRAMES, "frame_pkg": FRAME_PKG,
-           "cuts": list(CUTS), "label_prefix": LABEL_PREFIX}
-
 import argparse, base64, hashlib, json, re, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 from datetime import datetime
 from http.server import ThreadingHTTPServer
@@ -62,21 +52,19 @@ BASE = TENANT = EMBED_URL = EMBED_MODEL_ID = EMBED_MODEL_NAME = IMAGE_PROMPT = S
 EMBED_DIM = STUB_PORT = WINDOW = STALL_TIMEOUT_S = None
 APP_CONTAINER = DB_CONTAINER = DB_NAME = None
 OUT_ROOT = None
+MAX_KEYFRAMES_PER_SHOT = None
 
 
 def configure(config=None, env=None):
-    """按 环境(--env/WB_ENV/~/.bm-skills/wb-env.json/默认) + 视频(--config 或文件头) 设置全局量。"""
+    """Load machine settings and the explicitly selected per-video configuration."""
     global ENV, CONFIG_SOURCE, ENV_SOURCE, BASE, TENANT, EMBED_URL, EMBED_MODEL_ID, EMBED_MODEL_NAME, IMAGE_PROMPT
     global STUB_NAME, EMBED_DIM, STUB_PORT, WINDOW, STALL_TIMEOUT_S, APP_CONTAINER, DB_CONTAINER, DB_NAME, OUT_ROOT
-    global VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG, CUTS, LABEL_PREFIX
+    global VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG, CUTS, LABEL_PREFIX, MAX_KEYFRAMES_PER_SHOT
     global remote
     remote = None
-    if wbenv.api_mode() and not config:
-        raise wbenv.ConfigError("API mode requires --config video.json")
-    if config:
-        v, CONFIG_SOURCE = wbenv.load_video(config)
-    else:
-        v, CONFIG_SOURCE = wbenv.check_video(dict(_HEADER), "脚本文件头视频配置"), "script-header"
+    if not config:
+        raise wbenv.ConfigError("--config video.json is required for every video")
+    v, CONFIG_SOURCE = wbenv.load_video(config)
     e, ENV_SOURCE = wbenv.load_env(env, v['video_name'])
     ENV = e
     if e.get('mode') == 'api':
@@ -84,6 +72,7 @@ def configure(config=None, env=None):
         remote = VideoAPI(e, v)
         VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG = v['video_name'], v['total_frames'], v['frame_pkg']
         CUTS, LABEL_PREFIX = list(v['cuts']), v['label_prefix']
+        MAX_KEYFRAMES_PER_SHOT = v['max_keyframes_per_shot']
         BASE, TENANT, EMBED_MODEL_ID = e['weknora_base'], e['tenant_id'], e['embed_model_id']
         EMBED_MODEL_NAME, EMBED_DIM, IMAGE_PROMPT = e['embed_model_name'], e['embed_dim'], e['image_prompt']
         OUT_ROOT = remote.out.parent
@@ -97,15 +86,8 @@ def configure(config=None, env=None):
     OUT_ROOT = wbenv.expand(e["out_root"])
     VIDEO_NAME, TOTAL_FRAMES, FRAME_PKG = v["video_name"], v["total_frames"], v["frame_pkg"]
     CUTS, LABEL_PREFIX = list(v["cuts"]), v["label_prefix"]
+    MAX_KEYFRAMES_PER_SHOT = v["max_keyframes_per_shot"]
     return v
-
-
-_IMPORT_ERROR = None
-try:
-    if not wbenv.api_mode():
-        configure()
-except wbenv.ConfigError as _e:  # 让调用脚本在 setup() 里统一报错退出 2
-    _IMPORT_ERROR = _e
 
 
 def add_args(ap):

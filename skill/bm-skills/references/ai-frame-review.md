@@ -2,7 +2,7 @@
 
 > 正式记录按 `schemas/ai-frame-reviews-v1.2.schema.json` 执行。候选、源片角色清单和证据绑定见 `references/candidate-review.md`。Q0/Q1 分别准备、逐帧审核、校验。
 >
-> `schemas/ai-frame-reviews-v1.0.schema.json` 是旧协议归档。旧 v1.0 将任何 P0/P1/P2 deviation 或 unknown 全部视为阻断；不得把该旧 all-or-nothing verdict 直接用作 1.3.0 Q0 的 5% 场景容差判断。
+> `schemas/ai-frame-reviews-v1.0.schema.json` 是旧协议归档。旧 v1.0 将任何 P0/P1/P2 deviation 或 unknown 全部视为阻断；不得把旧判词直接用作当前项目容差判断。当前目标须绑定本项目 WeKnora 语义检索回执及用户确认。
 
 ## 工具职责
 
@@ -25,8 +25,8 @@
 1. 以 manifest 为准，逐一查看目标 Q0 或 Q1 的全部解码帧。联系表只能导航；不得用抽帧替代。
 2. 任何 issue 必须引用源帧索引/PTS、类别、证据图/区域和差异说明；跨帧动作可使用连续帧解释，但每帧仍需有记录。
 3. 遮挡、低置信度、不可观测的内容应区分 `predicted_continue` 与无法负责推断的 `unknown`。有依据的预测可以继续并披露；unknown 不得标成 aligned。
-4. Q0 忽略颜色/材质/纹理，审核场景几何/相机/相对尺寸/资产/光线/阴影/可见性；Q1 审核指定 L3 角色动作，不套用场景尺寸的 5% 公式。
-5. 5% 是适用于 Q0 可比较场景量的项目目标；统计值本身不构成真实隐藏几何的真值证明。详细口径见 `references/q0-q1-review.md`。
+4. Q0/Q1 审核对象和排除项按项目检索回执确定。不得把场景指标套到角色动作，也不得沿用历史百分比作为当前门槛。
+5. 统计值本身不构成真实隐藏几何的真值证明。详细口径见 `references/q0-q1-review.md`，具体目标须来自当前项目回执。
 6. 全帧覆盖/哈希通过只证明证据完备且未被替换，不证明 AI 判断正确。最终逐镜视觉签收只能由用户完成。
 
 ## 旧 v1.0 文件

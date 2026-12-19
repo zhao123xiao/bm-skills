@@ -8,7 +8,7 @@ class MCPExampleTests(unittest.TestCase):
         data=json.loads(CFG.read_text(encoding='utf-8'))
         server=data['mcpServers']['bm-skills-weknora-readonly']
         self.assertEqual(server['type'], 'http')
-        self.assertEqual(server['url'], 'https://kb.zhaoxiaoxiao.cloud/mcp/3f05aea6-5ae4-4c51-b89b-92f98d449ed2')
+        self.assertEqual(server['url'], 'https://REPLACE_WITH_APPROVED_WEKNORA_HOST/mcp/REPLACE_WITH_SCOPED_ENDPOINT_ID')
         self.assertEqual(server['headers'], {'Authorization':'Bearer ${BM_WEKNORA_READONLY_TOKEN}'})
         self.assertTrue((ROOT / 'tools' / 'rtx3060' / 'Configure-WeKnoraMcp.ps1').is_file())
         self.assertTrue((ROOT / 'tools' / 'rtx3060' / 'Get-WeKnoraHeaders.ps1').is_file())

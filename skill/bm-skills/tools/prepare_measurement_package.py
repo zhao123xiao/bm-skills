@@ -394,12 +394,9 @@ def write_markdown(out: Path, source: Path, source_hash: str, media: dict[str, A
         f"- severity: {', '.join(f'`{item}`' for item in SEVERITIES)}",
         f"- status: {', '.join(f'`{item}`' for item in STATUSES)}",
         "",
-        "## 写法示例（照抄格式，不要照抄内容）",
+        "## 问题记录",
         "",
-        "> 下面这行是示例，前面带 `>` 所以不参与校验；真正的问题写成不带 `>` 的表格行。",
-        ">",
-        f"> | I-001 | S01 | 0 | `{ALL_FRAME_DIR.as_posix()}/f000000.jpg` | 4200,300,600,900 | 右侧砖墙凹槽 | "
-        "major | 凹槽被做成外凸层板，原片为内凹暗槽 | 对比 f000000 与白模同一区域 | open |",
+        "问题表仅包含字段和状态说明；只填写本项目实际观察到的问题，不复制其他视频的示例。",
         "",
     ]
     (out / "issues.md").write_text("\n".join(issue_lines), encoding="utf-8")

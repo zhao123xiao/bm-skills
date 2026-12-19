@@ -1,0 +1,16 @@
+{
+  "1": {
+    "class_type": "BMScoreDiagnosticBatch",
+    "inputs": {
+      "review_queue_json": "<absolute path to review queue JSON>",
+      "source_video": "<absolute path to source video>",
+      "candidate_video": "<absolute path to candidate video>",
+      "yolo_weights": "<absolute path to YOLOv10 ONNX weights>",
+      "sam_checkpoint": "<absolute path to SAM ViT-B checkpoint>",
+      "output_dir": "<new unique absolute output directory>",
+      "workflow_sha256": "<canonical SHA-256 of this graph with workflow_sha256 blanked>",
+      "sam_device": "xpu",
+      "max_sam_prompts_per_image": 6
+    }
+  }
+}

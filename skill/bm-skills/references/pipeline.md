@@ -1,46 +1,35 @@
-# 结构与工具契约
+# 白模执行流水线
 
-## 组件
+本文描述可复用的执行顺序和配置边界。Blender、Python、ComfyUI、模型、源视频、输出目录和设备都必须由当前任务的显式 `--config` 提供。任何工作站路径、版本或历史耗时都不是默认值。
 
-- `blender_addon/whitebox_video/`：Blender 面板；创建独立工程、加载 L3 副本、应用 SCENE/CAMERA/MOTION 计划、写入交付分辨率。
-- `mcp/whitebox_mcp/`：本机 stdio MCP 服务（12 个工具，Python 标准库 + FFmpeg）。
-- `whitebox/core/media.py`：FFmpeg/ffprobe 分析核心。
+## 1. 配置与输入
 
-## 安装
+配置至少包含源媒体和 SHA、帧数/PTS/time_base、镜头表、资产/L3 身份、Blender 版本、工具版本、渲染设置、输出目录、缓存位置、磁盘预算和授权状态。运行前检查路径存在、哈希匹配、输出目录/写锁可用、空间足够和任务未重复提交。
 
-```powershell
-# Blender 插件
-# Preferences → Add-ons → Install from Disk → blender_addon/whitebox_video/__init__.py
+## 2. 顺序
 
-# MCP（从 whitebox-plugin 根目录）
-py -m venv .venv
-.venv\Scripts\python -m pip install -e .
-$env:WHITEBOX_BLENDER = "D:\3D-test\deps\blender-5.2.4\Blender Foundation\Blender 5.2\blender.exe"
-```
+1. 锁定原片和帧包。
+2. 完成 M0 测绘与场景清单并通过结构/输入校验。
+3. 根据批准的相机计划在派生工程中构建场景。
+4. 完成环境、资产、相机、灯光和遮挡的 Q0 逐帧审核。
+5. 在指定 L3 派生副本中制作角色 blocking、动作和接触。
+6. 保存、关闭、重开工程并执行 Q1 逐帧审核。
+7. 以源片同帧制作白模视频、上白模下原片对照和可重渲染工程。
+8. 分别回读媒体、帧数、PTS、音轨、输入/输出哈希和审核状态。
 
-`WHITEBOX_BLENDER` 是唯一版本来源；不要在文档里写死路径。L3 原件由更新版本 Blender 保存过，**先在副本上做"打开→姿态→渲染 1 帧→重开"四连**。
+每一步的结构验证、技术通过、视觉状态和用户签收分开记录。
 
-## 注册到各宿主
+## 3. Headless Blender
 
-**Codex**（`config.toml`）：
+使用当前配置中的 Blender 可执行文件和派生工程。命令参数中显式传递目标 scene/shot、配置和输出目录。禁止从环境变量、历史工作区或文件名猜测输入。保留 stdout、stderr、退出码、工程 SHA、脚本 SHA 和结果回执。
 
-```toml
-[mcp_servers.bm_skills]
-command = "D:\\3D-test\\whitebox-plugin\\.venv\\Scripts\\python.exe"
-args = ["-m", "whitebox_mcp.server"]
-cwd = "D:\\3D-test\\whitebox-plugin"
-startup_timeout_sec = 30
-tool_timeout_sec = 900
+## 4. 渲染、缓存与恢复
 
-[mcp_servers.bm_skills.env]
-WHITEBOX_BLENDER = "D:\\3D-test\\deps\\blender-5.2.4\\Blender Foundation\\Blender 5.2\\blender.exe"
-```
+中间帧按项目配置保存一套可恢复序列。缓存绑定精确输入字节、工程/场景依赖、工具/版本、渲染设置和帧身份。候选变更影响任一依赖时使相关缓存失效。不可覆盖的回执按首次运行或绑定相同候选的只读复用处理。
 
-Skill 目录复制到 `%USERPROFILE%\.codex\skills\bm-skills\`，新会话用 `$bm-skills` 调用。
+## 5. 失败与交付
 
-**Claude / 其它宿主**：把同一命令注册为 `bm_skills` 的 stdio MCP；skill 目录放到宿主的 skills 路径（如 `~/.claude/skills/bm-skills`）。skill 正文与本文件对宿主保持中立，只有本节的路径示例是宿主相关的。
-
-**DSH**：MCP 走同一 stdio 命令；skill 放进本机 skill 目录后由 catalog 暴露。
+脚本或 validator 非零退出、输入覆盖不足、哈希不符、时间线错误和输出缺帧均 fail closed。技术回读成功不能放行 Q0/Q1。最终视觉签收由用户完成，项目证据写入获准知识库。
 
 ## Plan JSON
 
@@ -83,9 +72,6 @@ Skill 目录复制到 `%USERPROFILE%\.codex\skills\bm-skills\`，新会话用 `$
 ```
 
 每个 `shots[]` 可附逐镜字段 `freedom`、`focal_mm`、`focal_status`、`sensor_mm`、`principal_point`、`hfov_deg`、`sensor_mm_source`；未知证据明确写 `unknown`。旧计划缺少这些字段仍可由 CAMERA operator 应用，但检查结果将依据列为 `unknown`。唯一交付路径是先运行 `py -3 tools/camera_plan_check.py <camera-plan.json>`，再通过 MCP `apply_blender_plan` 以 `plan_type="CAMERA"` 应用同一计划到新 `.blend` 副本；该检查只验证结构和字段表达，应用成功不等于解算或 Q0 通过。
-
-Blender 4.5 保存重开后，按对象各自的 `animation_data.action_slot` 在对应 `channelbag` 读曲线。实测中相机物体和相机数据共用一个 Action，位置与旋转属于物体 slot，`lens` 属于数据 slot。另用第二个焦距值（42 → 55 mm）可区分真正写入的焦距曲线和碰巧相同的静态值。
-
 **MOTION**（骨名必须来自 `inspect_l3_rig().pose_bones`）：
 
 ```json
@@ -123,7 +109,3 @@ Blender 4.5 保存重开后，按对象各自的 `animation_data.action_slot` �
 
 - `tools/as_validate.py` 复核历史 AS 数据。当前 M0 交接使用源帧包与测绘记录。
 - `tools/frame_audit.py` 执行 T3/T5 的 Blender 检查子集，结果按接触窗、参考坐标和时间线起点读取。参数与示例见 `references/frame-audit.md`。正式的 Q0/Q1 逐帧审核和交接见 `references/candidate-review.md`。
-
-## 样片限制
-
-成对的 `*对比.mp4` 是参考成品，不是可复刻的源片。真实端到端验收必须由用户指定一条独立源视频。

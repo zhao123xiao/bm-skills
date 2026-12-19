@@ -15,7 +15,7 @@ $test = '.\tools\rtx3060\Test-WeKnora.ps1'
 & $test -Phase first
 ```
 
-`prepare` 在本地生成 230 张独立的合成 JPEG 和清单。`check` 只读检查环境、帧包和 KB 列表，库尚未创建时会提示待建。`first` 自动创建隔离库，预检模型和标签地址，仅提交 f0。确认 `first.json` 中 `scope=one`、`pass=true`、`verified_originals=1`，并检查对应的 `receipts` 下有精确标签和 `caption_attestation.verified=true`。单帧任务到此结束。获准执行完整合成测试时继续。
+`prepare` 在本地生成由当前测试配置指定数量的独立合成 JPEG 和清单。`check` 只读检查环境、帧包和 KB 列表，库尚未创建时会提示待建。`first` 自动创建隔离库，预检模型和标签地址，仅提交首帧。确认 `first.json` 中 `scope=one`、`pass=true`、`verified_originals=1`，并检查对应的 `receipts` 下有精确标签和 `caption_attestation.verified=true`。单帧任务到此结束。获准执行完整合成测试时继续。
 
 ```powershell
 & $test -Phase full
@@ -29,7 +29,7 @@ $test = '.\tools\rtx3060\Test-WeKnora.ps1'
 
 ```powershell
 $env:BM_WEKNORA_MODE = 'api'
-$env:BM_WEKNORA_BASE_URL = 'https://kb.zhaoxiaoxiao.cloud'
+$env:BM_WEKNORA_BASE_URL = 'https://REPLACE_WITH_APPROVED_WEKNORA_HOST'
 $env:BM_WEKNORA_LABEL_URL = 'http://host.docker.internal:3318/v1'
 $cfg = '.\video.json'
 py -3 -IB .\tools\wb_kb_ingest.py --config $cfg --dry-run
@@ -42,7 +42,7 @@ py -3 -IB .\tools\wb_kb_ingest.py --config $cfg --first-only
 
 ```powershell
 py -3 -IB .\tools\wb_kb_ingest.py --config $cfg
-py -3 -IB .\tools\wb_vec_query.py --config $cfg --text '钢琴' --frame 1 --top 5 --json
+py -3 -IB .\tools\wb_vec_query.py --config $cfg --text 'project subject' --frame 1 --top 5 --json
 py -3 -IB .\tools\wb_vec_cache.py build --config $cfg
 py -3 -IB .\tools\wb_vec_cache.py verify --config $cfg
 py -3 -IB .\tools\wb_keyframe_candidates.py --config $cfg

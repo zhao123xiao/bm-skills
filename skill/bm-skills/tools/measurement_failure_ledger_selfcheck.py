@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-"""Read-only regression checks for the 2026-11-21 Ocean Piano measurement failure ledger."""
+"""Read-only regression checks for generic measurement evidence."""
 import argparse
-import json
-from pathlib import Path
 import sys
-
-
-def load_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def count_unique_instances(rows):
@@ -133,13 +127,13 @@ def _must_raise_value_error(fn, *args):
 def test_fixtures():
     # Positive: repeated anchors and multiple parts are evidence rows for one cell.
     multi_anchor_parts = [
-        {"shot": "S02", "source_index0": 131, "canonical_id": "lamp-A",
+        {"shot": "S02", "source_index0": 2, "canonical_id": "lamp-A",
          "anchor_id": "top-edge", "part_id": "crystal", "state": "measured",
          "identity_checked": True, "source_evidence": True},
-        {"shot": "S02", "source_index0": 131, "canonical_id": "lamp-A",
+        {"shot": "S02", "source_index0": 2, "canonical_id": "lamp-A",
          "anchor_id": "pendant-tip", "part_id": "gold-pendant", "state": "measured",
          "identity_checked": True, "source_evidence": True},
-        {"shot": "S02", "source_index0": 131, "canonical_id": "lamp-A",
+        {"shot": "S02", "source_index0": 2, "canonical_id": "lamp-A",
          "anchor_id": "second-reviewer", "part_id": "crystal", "state": "measured",
          "identity_checked": True, "source_evidence": True},
     ]
@@ -166,9 +160,9 @@ def test_fixtures():
     # Fail closed: known offscreen + measured evidence for the same cell neither
     # removes that cell nor gives it numerator credit.
     contradictory = [
-        {"shot": "S02", "source_index0": 175, "canonical_id": "lamp-B",
+        {"shot": "S02", "source_index0": 3, "canonical_id": "lamp-B",
          "state": "offscreen", "independent_evidence": True},
-        {"shot": "S02", "source_index0": 175, "canonical_id": "lamp-B",
+        {"shot": "S02", "source_index0": 3, "canonical_id": "lamp-B",
          "anchor_id": "bright-edge", "state": "measured", "identity_checked": True,
          "source_evidence": True},
     ]
@@ -185,11 +179,11 @@ def test_fixtures():
         _must_raise_value_error(accepted_projection_count, [missing_cell_key])
 
     # Positive/negative: exact duplicate adjacent pairs across evidence sets collapse.
-    duplicate_tested = [[202, 203], [202, 203], [203, 204]]
-    duplicate_visual = [[202, 203], [202, 203]]
-    duplicate_holdout = [[202, 203], [202, 203]]
-    assert valid_admissible_pairs(39, duplicate_tested, duplicate_visual, duplicate_holdout) == [(202, 203)]
-    assert len(valid_admissible_pairs(39, duplicate_tested, duplicate_visual, duplicate_holdout)) == 1
+    duplicate_tested = [[4, 5], [4, 5], [5, 6]]
+    duplicate_visual = [[4, 5], [4, 5]]
+    duplicate_holdout = [[4, 5], [4, 5]]
+    assert valid_admissible_pairs(12, duplicate_tested, duplicate_visual, duplicate_holdout) == [(4, 5)]
+    assert len(valid_admissible_pairs(12, duplicate_tested, duplicate_visual, duplicate_holdout)) == 1
     # Duplicate evidence rows do not make pair_count=1 fail the consistency guard.
     assert valid_admissible_pairs(1, [[1, 2], [1, 2]], [[1, 2], [1, 2]],
                                   [[1, 2], [1, 2]]) == [(1, 2)]
@@ -198,14 +192,14 @@ def test_fixtures():
     _must_raise_value_error(valid_admissible_pairs, True, [[1, 2]], [], [])
 
     # A large pair enumeration is not a success count; a missing holdout fails.
-    assert valid_admissible_pairs(39, [[202, 203]], [[202, 203]], []) == []
-    assert valid_admissible_pairs(39, [[202, 203]], [[202, 203]], [[202, 203]]) == [(202, 203)]
+    assert valid_admissible_pairs(12, [[4, 5]], [[4, 5]], []) == []
+    assert valid_admissible_pairs(12, [[4, 5]], [[4, 5]], [[4, 5]]) == [(4, 5)]
 
     # Negative claim is rejected: overlap cannot be called independent holdout.
     def overlap_is_holdout(shared_frames, explicit_holdout):
         return bool(explicit_holdout) and not set(shared_frames).intersection(explicit_holdout)
-    assert not overlap_is_holdout([174, 176, 178], [174, 176])
-    assert overlap_is_holdout([174, 176], [180, 182])
+    assert not overlap_is_holdout([7, 8, 9], [7, 8])
+    assert overlap_is_holdout([7, 8], [10, 11])
 
     # Non-zero official validator exit always blocks.
     assert release_blocked(1) and not release_blocked(0)
@@ -216,64 +210,12 @@ def test_fixtures():
                         "input_integrity": "pass", "visual_pass": "pending_user_review"})
 
 
-def run_project(project):
-    v04 = project / "measurements-v04"
-    v05 = project / "measurements-v05"
-    overlap = load_json(v04 / "S02/result.json")["registered_overlap"]
-    assert overlap["count"] == 9, "historical overlap count changed"
-    assert overlap["same_frame_holdout_validation"] == "none; shared registered images/points are not independent checks."
-    assert overlap["relative_focal_difference"] > 1.0
-
-    adjacent = load_json(v05 / "S03/adjacent-mask-audit/result.json")
-    summary = adjacent["results_summary"]
-    assert adjacent["pair_count"] == 39
-    assert summary["pairs_with_frame_specific_arch_seed_test"] == 10
-    assert summary["visually_admissible_seed_pairs"] == [[202, 203]]
-    assert summary["pairs_meeting_unchanged_spatial_holdout_rule"] == []
-    assert valid_admissible_pairs(adjacent["pair_count"],
-                                  summary["tested_pairs"],
-                                  summary["visually_admissible_seed_pairs"],
-                                  summary["pairs_meeting_unchanged_spatial_holdout_rule"]) == []
-
-    chandelier_dir = v05 / "assets-S02/chandelier"
-    lamp = load_json(chandelier_dir / "result.json")
-    assert lamp["first_visible_directly_in_contact"] == 131
-    assert lamp["last_visible_directly_in_contact"] == 164
-    assert "f175" in lamp["not_same_instance_after_exit"]
-    frame_rows = [json.loads(line) for line in (chandelier_dir / "per_frame.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert all("f175" in row.get("identity_note", "") for row in frame_rows)
-
-    official = load_json(v05 / "reports/official-validator.json")
-    q0 = load_json(v05 / "reports/q0-status.json")
-    assert official["process_exit_code"] == 1
-    assert release_blocked(official["process_exit_code"])
-    assert official["release_allowed"] is False
-    assert q0["Q0_pass"] is False and q0["technical_pass"] is False
-    assert q0["input_integrity"] == "pass"
-    assert q0["visual_pass"] == "pending_user_review"
-
-    policy = load_json(v05 / "gate/policy-95.json")
-    projection_rule = policy["criteria"]["projection"].lower()
-    assert "unknown not removed or credited" in projection_rule
-    print("PASS: denominator/pair dedup positive-negative fixtures + v04/v05 evidence snapshots")
-    print("PASS: overlap=9 (not holdout); S03 pairs=39, seeds=10, admissible=1, spatial-holdout=0")
-    print("PASS: S02 chandelier identity=131..164; f175 excluded")
-    print("PASS: official as_validate exit=1 blocks; input integrity pass does not override Q0/visual state")
-    print("PASS: cells dedupe by (shot,source_index0,canonical_id); unknown retained; contradictions fail closed")
-    print("PASS: duplicate adjacent-pair evidence deduplicates; missing keys rejected")
-
-
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path, help="Ocean Piano project root; enables read-only evidence checks")
-    args = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__).parse_args()
     if sys.flags.optimize:
         raise AssertionError("optimization mode disables assert-based checks; rerun without -O")
     test_fixtures()
-    if args.project:
-        run_project(args.project)
-    else:
-        print("PASS: positive/negative fixture checks (no project files read)")
+    print("PASS: positive/negative fixture checks (no project files read)")
 
 
 if __name__ == "__main__":

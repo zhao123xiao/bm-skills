@@ -252,6 +252,8 @@ class ShotHandoffTests(unittest.TestCase):
                 receipt_path.write_text(json.dumps(receipt(gate)), encoding="utf-8")
                 shot["candidates"][0]["receipts"][gate] = f"{gate}.json"
             shot["m0"]["status"] = "ready"
+            for blocker in shot["m0"].get("blockers", []):
+                blocker["resolved"] = True
             input_path = root / "handoff.json"
             input_path.write_text(json.dumps(input_data(shot)), encoding="utf-8")
             output = io.StringIO()

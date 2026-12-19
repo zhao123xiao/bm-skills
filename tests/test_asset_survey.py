@@ -68,10 +68,10 @@ def test_schema_version_and_required_contract_fields():
 
 def test_measurement_reference_is_not_screen_grid_metric():
     text = (SKILL / "references" / "asset-survey.md").read_text(encoding="utf-8")
-    for token in ("单目视频没有绝对的米制尺度", "H / Hc = (y_b - y_t) / (y_b - y_h)",
-                  "屏幕网格不是米制网格", "T_contact(Z)", "ε_a", "24.4 cm", "confidence"):
-        assert token in text, token
+    assert "单目视频没有绝对的米制尺度" in text
+    assert "unknown" in text and "当前项目证据" in text
     assert "校验通过" not in text
+    assert "24.4 cm" not in text
 
 def _run_docs(tmp_path, assets, frames, *extra, auto_profile=True, source_frames=300, source_width=3000, source_height=1600):
     a, f = tmp_path / "assets.json", tmp_path / "frames.json"

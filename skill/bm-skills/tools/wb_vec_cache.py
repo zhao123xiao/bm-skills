@@ -11,7 +11,7 @@
     verify         全量核对：缓存文件哈希、帧包 SHA、缓存向量 vs 库内向量（全部 ≥0.9999）、首/中/尾直调嵌入抽检
     refresh-index  关键帧回写后刷新 vector-index.jsonl / cache-meta.json 的关键帧字段（不动向量）
     info           打印缓存概况
-用法：<venv313>\\Scripts\\python.exe -I wb_vec_cache.py build [--config video.json] [--env wb-env.json]
+用法：<venv313>\\Scripts\\python.exe -I wb_vec_cache.py build --config video.json [--env wb-env.json]
 其他工具用 get_vectors() 读向量：缓存有效就用缓存，无效就回落到知识库（并提示重建）。
 退出码：0 通过 / 1 出错 / 2 配置或帧包不符 / 3 缓存无效或核对不通过
 """

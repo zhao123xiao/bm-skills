@@ -2,8 +2,8 @@
 
 > **1.3.0 status: optional legacy JSON contract.** The default workflow is Markdown-first; this contract may still be used when a project explicitly requests its structured AS JSON format.
 
-**For:** reusable whitebox video measurement datasets. Let `W`, `H`, `N`, and `K` be width, height, decoded frame count, and detected shot count from the supplied video; never copy these from an example. The Mobius audit used 3438×1440 and 251 decoded frames; those are case evidence, not schema defaults.
-**Owner:** `sub-schema` research branch, 2026-11-18.
+**For:** reusable whitebox video measurement datasets. Let `W`, `H`, `N`, and `K` be width, height, decoded frame count, and detected shot count from the supplied video; never copy these from an example. Any example dimensions or frame counts are illustrative only and are not schema defaults.
+**Owner:** maintained as an optional, versioned schema reference.
 
 > **权威层级（强制）**：本文件 AS-01…AS-30 是研究形成的数据建模建议/QA候选，不自动构成项目验收硬指标。验收硬依据只能来自项目随附并核验 SHA-256 的《白膜验收标准.pdf》《参数验收标准.xlsx》《视频交付自检规范.docx》《渲染与打包规范1020.docx》《镜头与空间匹配手册.docx》及适用的角色要求/色板/绑定文件；具体条款以 `references/spec-map.md` 对照原文页码/单元格记录为准。凡原件未明确要求的尺寸、误差、三角面数、采样间隔、覆盖率、置信度、网格/overlay数值，一律标为研究建议；只有项目批准人把它们写入签名项目 profile 后，才能作为该项目门槛。研究资料不得放宽、替代或覆盖原件。
 

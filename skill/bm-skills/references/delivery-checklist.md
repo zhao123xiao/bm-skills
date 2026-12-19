@@ -23,7 +23,7 @@
 
 ## 一级半：M0、Q0/Q1 视觉审核 + T1–T5 技术/交付检查
 
-> **M0 测绘工作包**：`keyframe-survey.md`、`full-frame-index.md`、`issues.md`、`manifest.jsonl`，以及**两个**扁平帧点集 `frames/keyframes/`（原生 PNG）与 `frames/all-frames/`（原生 JPEG q95）。不是按 shot 分目录的图像。所有解码帧都须可索引；测绘预测/未知要明确记录；`prepare_measurement_package.py --verify` 与 `frame_issue_ref.py` 都必须通过。5% 是可比较场景量的项目目标，不要求绝对米制。项目总占用 >3 GB 需书面理由（`references/frame-package.md` §7）。
+> **M0 测绘工作包**：可采用 `keyframe-survey.md`、`full-frame-index.md`、`issues.md`、`manifest.jsonl` 和扁平帧点集作为示例结构。帧集格式、完整性检查、空间预算与组织方式按当前工具契约、项目规模及用户确认选择。所有解码帧须可索引；预测/未知要明确记录。任何视觉容差必须引用当前项目 WeKnora 检索回执与用户确认，不沿用本文旧数字作为新项目门槛。
 >
 > **Q0 场景**：审核建好的场景/相机/资产/光线/阴影/遮挡/可见性；排除原片颜色、材质、纹理。问题回场景制作 Agent，修复后审核 Agent 复查；最终 Q0 pass 前覆盖全部解码帧。
 >
@@ -34,7 +34,7 @@
 > **T1–T5**：`frame-audit.md` 的技术/交付检查独立保留。`frame_audit.py` 仅自动覆盖 T3/T5 子集，不替代视觉审核。1.6.1 起默认 incomplete（任一已配置门仍为 `unknown`）返回 3；需要历史排查语义时必须显式传 `--diagnostic`，此时 incomplete 返回 0。`--require-complete` 保持返回 3，不能与 `--diagnostic` 并用；任一门 fail 始终优先返回 1，输入/配置错误返回 2。请将日常调用升级为检查 0/1/2/3 四类结果，不要把 3 当作 pass。
 
 - [ ] **M0**：输入哈希、解码帧数/PTS、镜头表、资产/场景关系、关键帧测量、预测/未知记录齐全；全解码帧 manifest 无缺帧/错配
-- [ ] **Q0**：所有解码帧已逐帧审核；可比较场景尺寸/形状比例/相对间距按 5% 目标；颜色/材质/纹理不计缺陷；预测继续项有依据与说明；无未处理 `needs_repair`
+- [ ] **Q0**：按项目要求审核全部解码帧；可比较场景指标逐项引用已确认的项目目标和 WeKnora 回执；颜色/材质/纹理的范围按项目规范确定；预测继续项有依据与说明；无未处理 `needs_repair`
 - [ ] **Q1**：所有解码帧已逐帧审核；角色使用指定 L3；动作/剪影/时序/遮挡/可见接触问题已闭环；无未处理 `needs_repair`
 - [ ] **T1 场景/相机技术诊断**：线角/边线/角点/投影残差单独记录；不将其误作 Q0 视觉签收
 - [ ] **T2 动作技术诊断**：根位置、姿态/事件和约束诊断有记录；不将其误作 Q1 视觉签收
@@ -63,12 +63,12 @@ audit_package_folder(folder, sample_id, labels?, archive?)
   - [ ] 对比片为**上白模、下原片**，两块短边 ≥1080（A16，2026-11-18 用户修订）
   - [ ] 查看同帧上、下两块确认内容顺序；`comparison_is_stacked_pair` 仅验证尺寸，不代替内容顺序验收
   - [ ] 片尾最后一秒无黑帧（A5/A23）
-- [ ] `audit_package_folder.exit_code == 0`
-  - [ ] `123.zip → 123\ → 123.mp4 / 123白模.mp4 / 123对比.mp4 / 123.blend`（C5）
+- [ ] 内部 audit_package_folder 旧接口使用含独立原片的复核目录，单列其检查结果。
+  - [ ] 客户目录只含白模、上白下原对比视频和可重新渲染的 .blend。
   - [ ] 无子文件夹、无 meta、无报告、无 `.blend1`、无快捷方式（C5/D5/D6）
   - [ ] `.blend` 魔数为真实 Blender 文件（D5）
   - [ ] 包名 = 文件夹名 = sample ID，命名无"副本/copy/final/(1)"（A7/D7）
-  - [ ] 四个文件非空（D1）
+  - [ ] 客户三项均为真实非空文件，内部原片、报告和历史工程留档。
 
 ## 三级：组长复核与提交（D12 第二级 + D11）
 

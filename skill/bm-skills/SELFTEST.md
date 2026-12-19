@@ -40,7 +40,7 @@ py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18" numpy opencv-python
    py -3.12 .\bm-skills\tools\measurement_failure_ledger_selfcheck.py
    ```
 
-   成功时各项输出以 `PASS:` 开头。只有需要核对 Ocean Piano 项目证据时才另传 `--project <项目目录>`；该路径不是随包提供的内容。
+   成功时各项输出以 `PASS:` 开头。仅运行通用合成正反例。历史项目使用当时冻结的验证器。
 
 ## 缓存与摘要范围
 
@@ -71,7 +71,7 @@ py -3.12 -B -m unittest discover -s .\tools\survey_discovery\tests -v
 py -3.12 -B -m unittest tools\rtx3060\tests\test_worker.py -v
 ```
 
-6 个数值门测试覆盖精确 `5.00%`、小于/大于边界、浮点窄舍入、零基准和非有限数；域名回归覆盖 HTTPS/loopback、远端 HTTP 拒绝、跨域凭据拒绝、重定向失败和精确 KB 身份。没有本机授权令牌时，只跑模拟回归，不把公网连通说成现场 WeKnora 认证成功。
+数值门测试覆盖项目容差的等值、边界、浮点窄舍入、零基准和非有限数；域名回归覆盖 HTTPS/loopback、远端 HTTP 拒绝、跨域凭据拒绝、重定向失败和精确 KB 身份。没有本机授权令牌时，只跑模拟回归，不把公网连通说成现场 WeKnora 认证成功。
 
 Windows 端（不能在 Linux shell 中用实际 NVIDIA 硬件结果代替）运行：
 
@@ -92,10 +92,3 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-Adaptat
 ## 2.8.0 WeKnora API 工作流
 
 Windows 接手步骤见[四阶段测试](references/weknora-api.md)。在 Git 仓库根目录执行 `python -B -m pytest -q tests/test_weknora_roundtrip.py skill/bm-skills/tools/tests` 可离线复核。回环测试用模拟数据、真实 CLI 和回执校验器，包含跨库拒绝、409、超时、重复帧、分页漂移、配置错误、首帧失败和篡改回执。
-
-2026-12-15 在维护主机的隔离 WeKnora 应用、独立 PostgreSQL 与 Redis、真实 Qwen3-VL-Embedding-2B INT8 GPU 服务上使用合成 JPEG 实测。应用镜像为 v0.9.0-migfix-bm25-stage。临时 Key 具备 retrieve、ingest、manage_kbs，未开启 full_access，无 KB 白名单。成功自动建库，逐文件 inline 标签可用，无需 KB 级 VLM。第一次模型缺少图像提示词，余弦 0.945314，严格回执拒绝。校正测试模型后使用新隔离库，首帧通过再扩到全片。主机已新增模型配置预检。
-
-- 230 个独立原图的 SHA、描述轨迹、2048 维持久化向量全部核验，最低直算余弦 0.9999999535。文本、帧号、图片检索都有 image_vector 命中。
-- 每页 100 条，三页共 230 个向量。三镜分别得到 40、37、27 个候选。测试选取 6 个镜头边界，写入、回读、刷新缓存和再次核验成功。合成镜头边界由夹具指定，向量最大跳变未命中全部边界。
-- 同一测试库通过 host 直接读库复算，候选帧、覆盖区间和逐帧分配的联合 SHA-256 均为 `9882c12a7af37b91f9849f2571865eeac6e9ba4eb82cb18e721acaf88b9cb535`。临时 Key 已通过删除 API 撤销，临时容器已移除。
-- 维护主机上的正式域名已检查缺 Key 的拒绝响应、代理配置及主机内部依赖。正式空间的授权读写和 RTX 3060 实机验收等待对应机器回传。未进行生产素材或视觉签收。

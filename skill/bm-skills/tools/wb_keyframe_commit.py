@@ -13,7 +13,7 @@
   4. 回读数据库核对 role=keyframe 集合与选定一致；输出 keyframes.json 与 frame_to_keyframe.json
   5. 本地向量缓存有效时执行 refresh-index（索引里的关键帧字段与库内一致）
 只改 custom_metadata，不动图片、向量和 metadata。
-用法：<venv313>\\Scripts\\python.exe -I wb_keyframe_commit.py [--dry-run] [--selected file.json] [--config video.json]
+用法：<venv313>\\Scripts\\python.exe -I wb_keyframe_commit.py [--dry-run] [--selected file.json] --config video.json
 退出码：0 通过 / 1 出错 / 2 配置或选定清单不符 / 3 回读不一致
 """
 import argparse, json, sys
@@ -33,7 +33,6 @@ import wb_kb_ingest as ing             # noqa: E402
 import wb_keyframe_candidates as cand  # noqa: E402
 import wb_vec_cache as cache           # noqa: E402
 
-SOFT_MAX_PER_SHOT = 8
 
 
 def fail(msg, code=2):
@@ -77,8 +76,9 @@ def main():
         ks = [k for k in kfs if s <= k["frame"] < e]
         if not ks or ks[0]["frame"] != s or ks[-1]["frame"] != e - 1:
             fail(f"{sid} 缺少首帧 {s} 或尾帧 {e - 1}")
-        if len(ks) > SOFT_MAX_PER_SHOT and not notes.get(sid):
-            fail(f"{sid} 有 {len(ks)} 个关键帧（> {SOFT_MAX_PER_SHOT}），需在 transition_frames 或 shot_notes 里说明")
+        limit = ing.MAX_KEYFRAMES_PER_SHOT
+        if limit is not None and len(ks) > limit and not notes.get(sid):
+            fail(f"{sid} 有 {len(ks)} 个关键帧（超过当前项目限制 {limit}），需写明依据或调整本片配置")
         K = np.stack([V[k["frame"]] for k in ks])
         d = 1.0 - V[s:e] @ K.T
         nearest = d.argmin(1)

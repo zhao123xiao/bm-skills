@@ -1,6 +1,6 @@
 # bm-skills
 
-> **Current whitebox production Skill: 2.8.0.** This branch is a review candidate pending the RTX 3060 run. The MCP/Python distribution version in `pyproject.toml` is tracked separately and is not changed by a Skill-only release. Versioned package: [`skill/bm-skills-2.8.0.zip`](skill/bm-skills-2.8.0.zip) with SHA-256 in [`skill/bm-skills-2.8.0.zip.sha256`](skill/bm-skills-2.8.0.zip.sha256). The root `skill/bm-skills/` directory and compatibility alias `skill/bm-skills.zip` contain the same current Skill.
+> **Current whitebox production Skill: 2.9.0.** This branch is a review candidate pending the RTX 3060 run. The MCP/Python distribution version in `pyproject.toml` is tracked separately and is not changed by a Skill-only release. Versioned package: [`skill/bm-skills-2.9.0.zip`](skill/bm-skills-2.9.0.zip) with SHA-256 in [`skill/bm-skills-2.9.0.zip.sha256`](skill/bm-skills-2.9.0.zip.sha256). The root `skill/bm-skills/` directory and compatibility alias `skill/bm-skills.zip` contain the same current Skill.
 
 **3060 WeKnora 测试** 请读[客户端操作与回执](skill/bm-skills/references/weknora-api.md)。主机维护者请读[部署与回滚](scripts/weknora/README.md)。
 

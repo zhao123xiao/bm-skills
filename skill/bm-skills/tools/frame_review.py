@@ -2,7 +2,8 @@
 """Prepare and validate exhaustive AI visual review of aligned video frames.
 
 prepare --formal --gate Q0_scene --candidate-id R1 --scene-state scene-state.json
-        --source original.mp4 --render whitebox.mp4 --shots shots.json --out review_run
+        --policy-receipt policy-receipt.json --source original.mp4 --render whitebox.mp4
+        --shots shots.json --out review_run
 validate --manifest review_run/manifest.json --reviews review_run/reviews.json --require-pass
 
 The tool guarantees media/frame coverage and evidence identity. It does NOT decide
@@ -26,6 +27,7 @@ from frame_review_scope import PROTOCOL_12, SCENE, read_contract, expand_scope, 
 from compact_panels import compact_pairs
 from scene_archive import independent_copy, read_scene, exclusive
 from tolerance import relative_error_pct, within_tolerance
+from policy_retrieval import validate_formal_binding
 
 PROTOCOL = "bm-ai-frame-review/1.0"  # manifest protocol
 LEGACY_REVIEW_PROTOCOL = "bm-ai-frame-review/1.0"
@@ -39,6 +41,10 @@ SEVERITIES = {"P0", "P1", "P2"}
 
 
 class ReviewError(Exception):
+    pass
+
+
+class PolicyBlocked(ReviewError):
     pass
 
 
@@ -205,6 +211,29 @@ def _prepare(args) -> int:
         if args.gate == "Q1_character" and args.candidate_id and args.scene_state:
             raise ReviewError("formal Q1 requires --actor-scope from source observation")
         raise ReviewError("partial candidate binding: supply --gate, --candidate-id and --scene-state together")
+    policy_bytes = None
+    policy_data = None
+    if bound_inputs:
+        policy_path = getattr(args, "policy_receipt", None)
+        if not policy_path:
+            raise ReviewError("formal candidate review requires --policy-receipt")
+        try:
+            policy_bytes = Path(policy_path).read_bytes()
+            policy_data = json.loads(policy_bytes)
+            if not isinstance(policy_data, dict):
+                raise ValueError("receipt root must be an object")
+            # Fail unresolved synthesis before probing or writing any candidate evidence.
+            if policy_data.get("retrieval_state") != "complete" or policy_data.get("unknowns"):
+                raise PolicyBlocked("policy receipt has unresolved retrieval or unknown items")
+            gate_rows = [row for row in policy_data.get("gate_decisions", [])
+                         if isinstance(row, dict) and row.get("gate") == args.gate]
+            if len(gate_rows) == 1 and (gate_rows[0].get("applicability") != "current project" or
+                    gate_rows[0].get("conflicts") or gate_rows[0].get("user_decision_required")):
+                raise PolicyBlocked("policy gate is unknown, conflicting, or awaits user decision")
+        except PolicyBlocked:
+            raise
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            raise ReviewError(f"invalid --policy-receipt: {exc}") from None
     if not bound_inputs:
         print("DIAGNOSTIC: this is an unbound historical 1.1 review package; it can be read and validated, "
               "but cannot qualify for formal handoff. Use --formal with candidate binding to fail fast.", file=sys.stderr)
@@ -240,6 +269,14 @@ def _prepare(args) -> int:
             f"render={render['width']}x{render['height']} SAR {render['sample_aspect_ratio']})"
         )
     shots = load_shots(Path(args.shots), source["decoded_frames"])
+    shots_digest = sha256(Path(args.shots))
+    if bound_inputs:
+        try:
+            policy_summary = validate_formal_binding(policy_data, source["sha256"], shots_digest, args.gate)
+        except ValueError as exc:
+            raise ReviewError(f"invalid formal policy receipt: {exc}") from None
+        if policy_summary["blocked_for_user_decision"]:
+            raise PolicyBlocked("policy receipt has unresolved applicability or conflicts")
     try:
         contract = read_contract(args, source, shots, sha256(Path(args.shots)))
     except (ValueError, OSError) as exc:
@@ -247,6 +284,7 @@ def _prepare(args) -> int:
     # Keep the exact source documents that produced the bound review contract.
     evidence = {}
     if contract:
+        evidence['policy-receipt.json'] = (None, hashlib.sha256(policy_bytes).hexdigest())
         for name, path, key in [('scene-state.json', args.scene_state, 'scene_state_file_sha256'),
                                 ('shots.json', args.shots, 'shots_sha256')]:
             data = Path(path)
@@ -256,6 +294,8 @@ def _prepare(args) -> int:
         if load_shots(Path(args.shots), source['decoded_frames']) != shots:
             raise ReviewError('shot map changed during preparation')
         contract['evidence_bundle'] = 'bm-review-evidence/1'
+        contract['policy_receipt_sha256'] = hashlib.sha256(policy_bytes).hexdigest()
+        contract['policy_receipt_bundle'] = 'policy-receipt.json'
         if 'exposure_sha256' in contract:
             evidence['scene-state.bms'] = evidence.pop('scene-state.json')
             contract['evidence_bundle'] = 'bm-review-evidence/2'
@@ -269,7 +309,7 @@ def _prepare(args) -> int:
     # Peak-space preflight: three native PNG sets (source, whitebox, stacked comparison)
     # are written before the review; a 5184x2160/472-frame shot is several GB.
     peak_estimate = int(source["decoded_frames"] * source["width"] * source["height"] * 12)
-    fixed_bytes = sum(p.stat().st_size for p, _ in evidence.values())
+    fixed_bytes = sum(p.stat().st_size for p, _ in evidence.values() if p is not None) + (len(policy_bytes) if policy_bytes else 0)
     if compact:
         peak_estimate = int(source['decoded_frames'] * source['width'] * source['height'] * 6)
     peak_estimate += fixed_bytes
@@ -382,7 +422,10 @@ def _prepare(args) -> int:
                 "shots": shots, "expected_frame_reviews": n, "frames": records}
     if contract:
         for name, (path, expected) in evidence.items():
-            independent_copy(path,out / name)
+            if name == 'policy-receipt.json':
+                (out / name).write_bytes(policy_bytes)
+            else:
+                independent_copy(path,out / name)
             if sha256(out / name) != expected:
                 raise ReviewError(f'{name} changed during archival')
         manifest['review_contract'] = contract
@@ -399,7 +442,7 @@ def _prepare(args) -> int:
 
 {"正式资格：本包已绑定候选；仍须完成 validate 并读取回执资格状态。" if contract else "醒目诊断：本包是未绑定候选的历史 1.1 包，只能回读，不能用于正式交接。"}
 
-对每帧按 references/q0-q1-review.md 记录。Q0 场景审核对可比较尺寸/比例/相对间距使用逐项 ≤5%（含 5.00% 边界）；预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核不使用场景尺寸 5% 公式。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 {PROTOCOL_12 if contract else "bm-ai-frame-review/1.1"}、根字段 gate 与 manifest gate 一致。完成后运行：
+对每帧按 references/q0-q1-review.md 记录。Q0 场景审核的可比较尺寸/比例/相对间距逐项引用本项目 policy retrieval receipt 中确认的目标；没有有效回执时不得作正式判定。预测细节需列 assumptions 并可标 predicted_continue。Q1 角色动作审核使用项目确认的角色规则，不套用场景尺寸容差。每条明确差异须有证据区域；缺证据或无法判断才标 unknown。将结果保存为 reviews.json，协议 {PROTOCOL_12 if contract else "bm-ai-frame-review/1.1"}、根字段 gate 与 manifest gate 一致。完成后运行：
 
 ```
 python tools/frame_review.py validate --manifest manifest.json --reviews reviews.json
@@ -590,6 +633,21 @@ def validate(args) -> int:
         if (not isinstance(contract, dict) or contract.get('protocol') != PROTOCOL_12 or
                 raw['manifest_sha256'] != sha256(manifest_path) or gate != manifest.get('gate')):
             print('ERROR: review does not match the frozen candidate manifest/gate')
+            return 2
+        try:
+            policy_path = manifest_path.parent / 'policy-receipt.json'
+            policy_bytes = policy_path.read_bytes()
+            policy_data = json.loads(policy_bytes)
+            if hashlib.sha256(policy_bytes).hexdigest() != contract.get('policy_receipt_sha256'):
+                raise ValueError('policy receipt SHA-256 mismatch')
+            if contract.get('policy_receipt_bundle') != 'policy-receipt.json':
+                raise ValueError('policy receipt bundle reference is missing')
+            policy_summary = validate_formal_binding(policy_data, source_meta.get('sha256'), contract.get('shots_sha256'), gate)
+            if policy_summary['blocked_for_user_decision']:
+                print('BLOCKED: policy receipt has unresolved applicability or conflicts')
+                return 3
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            print(f'ERROR: candidate policy receipt: {exc}')
             return 2
         marker = contract.get('evidence_bundle')
         detached = getattr(args, 'evidence_dir', None)
@@ -798,9 +856,18 @@ def validate(args) -> int:
                     errors.append(f"frame {idx} metric {metric_pos}: reference/model values must be numeric")
                     continue
                 if ref_value == 0:
-                    if reported_error is not None:
-                        errors.append(f"frame {idx} metric {metric_pos}: relative error is undefined for a zero reference; use another metric")
+                    if reported_error is not None or tolerance is not None:
+                        errors.append(f"frame {idx} metric {metric_pos}: relative error/tolerance is undefined for a zero reference; use another metric")
                     continue
+                if bound and gate == 'Q0_scene' and (reported_error is not None or tolerance is not None):
+                    metric_name, metric_unit = metric.get('name'), metric.get('unit_or_basis')
+                    gate_rows = [row for row in policy_data.get('gate_decisions', []) if row.get('gate') == gate]
+                    declared = gate_rows[0].get('relative_tolerances', []) if len(gate_rows) == 1 else []
+                    matches = [row for row in declared if row.get('name') == metric_name and row.get('unit') == metric_unit]
+                    if len(matches) != 1:
+                        errors.append(f"frame {idx} metric {metric_pos}: Q0 relative metric name/unit is not uniquely declared by policy receipt")
+                    elif tolerance is None or not math.isclose(float(tolerance), float(matches[0]['tolerance_pct']), rel_tol=0, abs_tol=1e-9):
+                        errors.append(f"frame {idx} metric {metric_pos}: tolerance_pct does not match policy receipt")
                 computed_error = relative_error_pct(ref_value, model_value)
                 if reported_error is not None and not math.isclose(float(reported_error), computed_error, rel_tol=0.01, abs_tol=0.05):
                     errors.append(f"frame {idx} metric {metric_pos}: reported relative_error_pct does not match reference/model values")
@@ -923,7 +990,7 @@ def validate(args) -> int:
               "p0_hard_fail_count": p0, "visual_pass": "user_only",
               "reviewer": reviewer, "manifest_sha256": sha256(manifest_path)}
     if bound:
-        result.update({k: contract[k] for k in ('candidate_id','scene_signature','shots_sha256','actor_scope_sha256','scene_state_file_sha256','exposure_sha256','source_blend_sha256','identity_sha256') if k in contract})
+        result.update({k: contract[k] for k in ('candidate_id','scene_signature','shots_sha256','actor_scope_sha256','scene_state_file_sha256','exposure_sha256','source_blend_sha256','identity_sha256','policy_receipt_sha256') if k in contract})
         result['candidate_evidence_verified'] = evidence_verified  # 1.6.0 consumers
         result['candidate_evidence_status'] = 'verified' if evidence_verified else 'unverified'
         result['candidate_evidence_source'] = evidence_source
@@ -950,6 +1017,7 @@ def main(argv=None) -> int:
     p.add_argument('--scene-state', help='measured scene/camera JSON or BMSTATE archive')
     p.add_argument('--compact-frames',action='store_true',help='write only native stacked frames; validate by independent video replay')
     p.add_argument('--actor-scope', help='source-bound interval roster with visibility per actor (required for formal Q1)')
+    p.add_argument('--policy-receipt', help='temporary WeKnora semantic synthesis receipt bound to source and shots')
     p.add_argument("--source-package", help="optional trusted prepare_measurement_package.py manifest.jsonl (native PNGs); re-decodes candidate, never reuses reviews")
     p.add_argument("--source-package-sha256", help="digest from a previously trusted M0 receipt; required for --source-package")
     p.add_argument("--gate", choices=("Q0_scene", "Q1_character"), help="review gate to bind into the manifest")
@@ -980,6 +1048,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         code = args.func(args)
+    except PolicyBlocked as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        code = 3
     except (ReviewError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         code = 2

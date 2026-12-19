@@ -1,8 +1,10 @@
 [CmdletBinding()]
-param()
+param([Parameter(Mandatory=$true)][string]$Endpoint)
 $ErrorActionPreference = 'Stop'
 $serverName = 'bm-skills-weknora-readonly'
-$endpoint = 'https://kb.zhaoxiaoxiao.cloud/mcp/3f05aea6-5ae4-4c51-b89b-92f98d449ed2'
+$endpoint = $Endpoint.Trim()
+$uri = $null
+if (-not [Uri]::TryCreate($endpoint, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -ne 'https' -or !$uri.Host -or !$uri.AbsolutePath.StartsWith('/mcp/')) { throw 'Endpoint must be an approved HTTPS WeKnora MCP URL. No system changes were made.' }
 $claude = Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $claude) { throw 'Claude Code CLI is not installed or is not on PATH. No system changes were made.' }
 $listed = (& $claude.Source mcp list 2>$null | Out-String)
@@ -36,4 +38,4 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Output "Added user-scope, read-only WeKnora MCP server: $serverName"
 Write-Output 'Credential is stored with Windows CurrentUser DPAPI and user-only ACLs; no token was written to this skill or Git.'
-Write-Output 'Open Claude Code, run /mcp, confirm the server is connected, then search the BM-SCALE-5P-INCLUSIVE-1209 rule.'
+Write-Output 'Open Claude Code, run /mcp, confirm the server is connected, then search a known rule from the approved knowledge base.'

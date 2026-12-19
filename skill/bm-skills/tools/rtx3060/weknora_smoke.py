@@ -17,8 +17,10 @@ from frame_write.one_frame import persist
 import wb_env
 from weknora_api import Client
 
-N = 230
-CUTS = [110, 190]
+# Synthetic pagination fixture, independent of any production shot list.
+PAGE_SIZE = 100
+N = 2 * PAGE_SIZE + 7
+CUTS = [N // 3, 2 * N // 3]
 
 
 def generate(root, name):

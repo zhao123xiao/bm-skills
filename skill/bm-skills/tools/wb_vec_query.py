@@ -1,12 +1,12 @@
 """白模拆帧第一步 · 向量查询（只读）：API 模式使用服务端排序和 --image。host 模式用本地向量缓存以文搜帧、以帧搜帧，agent 先查这里再决定要不要看图。
 
-    --text "三角钢琴"           以文搜帧（可重复多次，每个文本单独出结果；文本向量直调嵌入服务）
+    --text "目标物体"           以文搜帧（可重复多次，每个文本单独出结果；文本向量直调嵌入服务）
     --frame 120                  以帧搜帧（和第 120 帧最像的帧）；--skip-adjacent K 排除 |i-120|≤K 的相邻帧
     --shot S02                   只在某镜头内查（可重复）
     --keyframes-only             只返回关键帧
     --top 10                     返回条数
     --json                       输出 JSON（给 agent 解析）
-用法：<venv313>\\Scripts\\python.exe -I wb_vec_query.py --text "仰视天花板" --top 5 [--config video.json]
+用法：<venv313>\\Scripts\\python.exe -I wb_vec_query.py --text "仰视天花板" --top 5 --config video.json
 输出每条：frame / label / shot / score（余弦）/ is_keyframe / keyframe（所属关键帧）/ file（帧包 JPEG 路径）
 缓存无效时退出码 3，并提示先运行 wb_vec_cache.py build。分数只用于排序和分流，不作测量依据。
 """

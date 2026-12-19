@@ -20,8 +20,8 @@ try {
         }
     }
     $env:BM_WEKNORA_MODE = 'api'
-    if (!$env:BM_WEKNORA_BASE_URL) { $env:BM_WEKNORA_BASE_URL = 'https://kb.zhaoxiaoxiao.cloud' }
-    if (!$env:BM_WEKNORA_LABEL_URL) { $env:BM_WEKNORA_LABEL_URL = 'http://host.docker.internal:3318/v1' }
+    if (!$env:BM_WEKNORA_BASE_URL) { throw 'Set BM_WEKNORA_BASE_URL for the approved target workspace.' }
+    if (!$env:BM_WEKNORA_LABEL_URL) { throw 'Set BM_WEKNORA_LABEL_URL for the preflighted label service.' }
     if ($Phase -ne 'prepare' -and !$env:BM_WEKNORA_API_KEY) { throw 'Missing BM_WEKNORA_API_KEY' }
     $pyArgs = @()
     if ([IO.Path]::GetFileNameWithoutExtension($Python) -eq 'py') { $pyArgs += '-3' }

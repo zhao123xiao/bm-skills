@@ -29,6 +29,7 @@ else:
 
 class Contract(unittest.TestCase):
     def setUp(self):
+        cli.ORIGIN='https://fixture.example.test'
         self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup);self.root=Path(self.t.name);self.pkg=self.root/'package'
         self.k='20202020-5555-4000-8111-000000000001';self.doc='20202020-5555-4000-8111-000000000002'
         self.cfg=dict(kb=self.k,name='synthetic',model_id='fixture-model',tenant=3,frame=1,total=2)

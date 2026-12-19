@@ -8,7 +8,7 @@ from weknora_domain import base_url, RefuseRedirect, ConfigError, resolve_kb, Ap
 class DomainSafetyTests(unittest.TestCase):
     def test_https_domain_allowed(self):
         self.assertEqual(base_url('https://kb.example.test/'), 'https://kb.example.test')
-        self.assertEqual(base_url('https://kb.zhaoxiaoxiao.cloud'), 'https://kb.zhaoxiaoxiao.cloud')
+        self.assertEqual(base_url('https://kb.example.test'), 'https://kb.example.test')
 
     def test_local_http_allowed_for_development(self):
         self.assertEqual(base_url('http://127.0.0.1:8080/'), 'http://127.0.0.1:8080')

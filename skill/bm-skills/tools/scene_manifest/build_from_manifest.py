@@ -4,7 +4,7 @@ import argparse,sys,json,math
 import bpy
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent));import contract as c
-ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,required=True);ap.add_argument('--root',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);ap.add_argument('--receipt',type=Path,required=True);args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);d=c.read(args.manifest);gate=c.validate(d,args.root);mh=c.digest(args.manifest);assert args.out.suffix=='.blend' and args.out.resolve() not in [c.resolve(args.root,z['path']) for z in d['sources'].values()];bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;s.name=d['scene_name'];tl=d['timeline'];rr=d['render'];s.frame_start=1;s.frame_end=tl['count'];fps=c.Fraction(tl['fps']);s.render.fps=round(float(fps));s.render.fps_base=s.render.fps/float(fps);s.render.resolution_x,s.render.resolution_y=tl['resolution'];s.render.resolution_percentage=100;s.render.engine=rr['engine'];s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=rr['jpeg_quality'];s.render.filepath='//../work/render/f';s.display.render_aa=rr['aa'];s.view_settings.view_transform='Standard';sh=s.display.shading;sh.light='STUDIO' if rr['studio'] else 'FLAT';sh.color_type='OBJECT';sh.show_shadows=rr['shadow'];sh.show_cavity=rr['cavity'];sh.cavity_type='WORLD';sh.cavity_valley_factor=1.;sh.cavity_ridge_factor=.65;sh.show_specular_highlight=False;sh.background_type='WORLD';s.world=bpy.data.worlds.new('Neutral world');s.world.color=rr['background'];bpy.context.preferences.filepaths.save_version=0
+ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,required=True);ap.add_argument('--root',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);ap.add_argument('--receipt',type=Path,required=True);args=ap.parse_args(sys.argv[sys.argv.index('--')+1:]);d=c.read(args.manifest);gate=c.validate(d,args.root);mh=c.digest(args.manifest);assert args.out.suffix=='.blend' and args.out.resolve() not in [c.resolve(args.root,z['path']) for z in d['sources'].values()];bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;s.name=d['scene_name'];tl=d['timeline'];rr=d['render'];s.frame_start=1;s.frame_end=tl['count'];fps=c.Fraction(tl['fps']);s.render.fps=round(float(fps));s.render.fps_base=s.render.fps/float(fps);s.render.resolution_x,s.render.resolution_y=tl['resolution'];s.render.resolution_percentage=100;s.render.engine=rr['engine'];s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=rr['jpeg_quality'];s.render.filepath='//../work/render/f';aa=rr['aa'];s.display.render_aa='OFF' if aa==0 else str(aa);s.view_settings.view_transform='Standard';sh=s.display.shading;sh.light='STUDIO' if rr['studio'] else 'FLAT';sh.color_type='OBJECT';sh.show_shadows=rr['shadow'];sh.show_cavity=rr['cavity'];sh.cavity_type='WORLD';sh.cavity_valley_factor=1.;sh.cavity_ridge_factor=.65;sh.show_specular_highlight=False;sh.background_type='WORLD';s.world=bpy.data.worlds.new('Neutral world');s.world.color=rr['background'];bpy.context.preferences.filepaths.save_version=0
 for k,v in {'manifest_protocol':d['protocol'],'manifest_sha256':mh,'source_sha256':d['sources'][d['source_ref']]['sha256'],'visual_pass':False,'formal_scene_status':d['qa']['scene_status'],'scope':d['scope'],'units':'relative; original world scale unknown'}.items():s[k]=v
 cols={};roots={};skins=[]
 for cl in d['classes']:
@@ -35,7 +35,12 @@ def boxes(a,parent,group,val):
 for a in d['instances']:
  co=cols[a['class_id']];kind=a['kind'];data=None
  if kind=='camera':data=bpy.data.cameras.new(a['id']);data.sensor_fit='HORIZONTAL';data.sensor_width=a['camera']['sensor_width_mm'];data.lens=a['camera']['lens_mm'];data.clip_start=.04;data.clip_end=250
- if kind=='light':l=a['light'];data=bpy.data.lights.new(a['id'],l['type']);data.energy=l['energy'];data.shape='DISK';data.size=l['size']
+ if kind=='light':
+  l=a['light'];data=bpy.data.lights.new(a['id'],l['type']);data.energy=l['energy']
+  if l['type']=='AREA':data.shape='DISK';data.size=l['size']
+  elif l['type']=='POINT':data.shadow_soft_size=l['size']
+  elif l['type']=='SPOT':data.shadow_soft_size=l['size']
+  elif l['type']=='SUN':data.angle=l['size']
  o=bpy.data.objects.new(a['id'],data);co.objects.link(o);roots[a['id']]=o;o.location=a['location'];o.color=(*a['color_linear'],1);o['instance_id']=a['id'];o['class_id']=a['class_id'];o['placement_status']=a['placement_status'];o['observation_refs']=','.join(a['observation_refs']);o['observed_frames']=json.dumps(a['observed_at_source_frames']);o['manifest_sha256']=mh
  if a.get('measurement_link'):o['measurement_link']=json.dumps(a['measurement_link'],ensure_ascii=False)
  if kind=='light':o.rotation_euler=(Vector(a['light']['aim'])-o.location).to_track_quat('-Z','Y').to_euler()
@@ -74,7 +79,7 @@ for a in d['instances']:
   for bn,ks in g['bone_rotations'].items():
    bone=rig.pose.bones[bn];bone.rotation_mode='XYZ';
    for k in ks:bone.rotation_euler=k['rot'];bone.keyframe_insert('rotation_euler',frame=k['f']+1,group=bn)
-  if d.get('measurement_profile'):interp(rig.animation_data.action)
+  interp(rig.animation_data.action)
 for a in d['instances']:
  if a['parent']:roots[a['id']].parent=roots[a['parent']]
 s.camera=roots[d['active_camera']];
