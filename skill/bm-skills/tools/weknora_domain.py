@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Safely use a configured WeKnora over HTTPS; secrets stay in a local token file."""
+"""Safely use a configured WeKnora over HTTPS; API key via environment or legacy host token file."""
 from __future__ import annotations
 import argparse, json, mimetypes, os, sys, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
-from wb_env import ConfigError, load_env, read_secret
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from wb_env import ConfigError, load_env, read_secret, api_mode, api_env
+from weknora_api import Client, file_bytes, unpack_page
+from frame_write.common import Fault, ident, require
 
 class RefuseRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -110,23 +113,86 @@ def cmd_upload(a):
     if not kid:raise ApiFailure("upload_returned_no_document_id")
     print(json.dumps({"ok":True,"knowledge_base_id":a.knowledge_base_id,"knowledge_id":kid,"duplicate":bool(record.get("duplicate"))},ensure_ascii=False))
 
+def api_command(a):
+    env = api_env()
+    client = Client(env)
+    kid = ident(a.knowledge_base_id or env['kb_id'])
+    name = a.knowledge_base_name or env['kb_name']
+    require(name, 'missing knowledge base name')
+    kb = client.get_kb(kid, name)
+    result = dict(ok=True,knowledge_base_id=kid,knowledge_base_name=kb['name'],auth='X-API-Key')
+    if a.command in ('search','image-search'):
+        hits = (client.search_text(kid,a.query,a.limit) if a.command=='search' else
+                client.search_image(kid,a.image,a.query,a.limit))
+        result.update(ranking='server',results=[{key:h.get(key) for key in
+                      ('knowledge_id','knowledge_title','chunk_type','score')} for h in hits])
+    elif a.command=='list':
+        require(a.page>=1 and 1<=a.page_size<=100,'bad_page')
+        rows,total = unpack_page(client.request(f'/knowledge-bases/{kid}/knowledge?page={a.page}&page_size={a.page_size}'))
+        require(all(d.get('knowledge_base_id')==kid for d in rows),'wrong_kb')
+        result.update(total=total,documents=[{k:d.get(k) for k in ('id','title','parse_status')} for d in rows])
+    elif a.command in ('read','status','metadata'):
+        d = client.get_knowledge(kid,a.knowledge_id)
+        if a.command=='read':
+            raw = client.request('/knowledge/'+d['id']+'/download', binary=True)
+            if a.output:
+                Path(a.output).write_bytes(raw)
+            else:
+                sys.stdout.buffer.write(raw)
+            return
+        if a.command=='metadata':
+            values = json.loads(file_bytes(a.values,65536))
+            require(isinstance(values,dict) and values,'invalid_custom_metadata')
+            client.update_custom_metadata(kid,d['id'],values)
+        result.update(knowledge_id=d['id'],parse_status=d['parse_status'])
+    elif a.command=='upload':
+        p = Path(a.file)
+        def options(filename):
+            return json.loads(file_bytes(filename,65536)) if filename else None
+        raw = file_bytes(p,env['max_bytes'])
+        result.update(knowledge_id=client.upload_file(kid,raw,p.name,metadata=options(a.metadata),
+                      process_config=options(a.process_config),file_name=a.file_name,title=a.title,channel=a.channel),
+                      status='submitted',strict_receipt=False)
+    print(json.dumps(result,ensure_ascii=False))
+
+
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--env",help="WeKnora local environment JSON (no secret values)"); sub=p.add_subparsers(dest="command",required=True)
-    for name,fn in (("check",cmd_check),("search",cmd_search),("list",cmd_list),("read",cmd_read),("upload",cmd_upload)):
-        q=sub.add_parser(name); q.add_argument("--knowledge-base-id",required=True)
+    for name,fn in (("check",cmd_check),("search",cmd_search),("list",cmd_list),("read",cmd_read),("upload",cmd_upload),("status",None),("metadata",None),("image-search",None)):
+        q=sub.add_parser(name); q.add_argument("--knowledge-base-id",required=not api_mode())
         q.add_argument("--knowledge-base-name")
         if name=="search":q.add_argument("--query",required=True);q.add_argument("--limit",type=int,default=10)
         if name=="list":q.add_argument("--page",type=int,default=1);q.add_argument("--page-size",type=int,default=50)
         if name=="read":q.add_argument("--knowledge-id",required=True);q.add_argument("--output")
         if name=="upload":q.add_argument("--file",required=True);q.add_argument("--title")
+        if name=='image-search':
+            q.add_argument('--image',required=True)
+            q.add_argument('--query',default='')
+            q.add_argument('--limit',type=int,default=10)
+        if name in ('metadata','status'):
+            q.add_argument('--knowledge-id',required=True)
+        if name=='metadata':
+            q.add_argument('--values',required=True,help='JSON file of scalar custom metadata')
+        if name=='upload':
+            for flag in ('metadata','process-config','file-name','channel'):
+                q.add_argument('--'+flag)
         q.set_defaults(run=fn)
     return p
 
 def main():
     try:
-        a=build_parser().parse_args(); a.run(a)
-    except (ConfigError,ApiFailure,OSError,ValueError) as e:
-        msg=str(e) if str(e).startswith(("weknora_base_must_","empty_token","target_knowledge","http_","response_too_","invalid_json","unexpected_","upload_","network_","api_rejected","refused_","origin_","file or directory does not exist","配置文件","令牌文件","环境配置")) else "operation_failed"
+        a=build_parser().parse_args()
+        if api_mode():
+            api_command(a)
+        elif not a.run or (a.command=='upload' and any((a.metadata,a.channel,a.process_config,a.file_name))):
+            raise Fault('requires_api_mode')
+        else:
+            a.run(a)
+    except Fault as e:
+        print(json.dumps({'ok':False,'error':e.code}),file=sys.stderr)
+        return 2
+    except (ConfigError,ApiFailure,OSError,ValueError,KeyError,TypeError,AttributeError) as e:
+        msg=str(e) if str(e).startswith(("missing BM_WEKNORA_","invalid BM_WEKNORA_","weknora_base_must_","empty_token","target_knowledge","http_","response_too_","invalid_json","unexpected_","upload_","network_","api_rejected","refused_","origin_","file or directory does not exist","配置文件","令牌文件","环境配置")) else "operation_failed"
         print(json.dumps({"ok":False,"error":msg},ensure_ascii=False),file=sys.stderr); return 2
     return 0
 if __name__=="__main__":raise SystemExit(main())

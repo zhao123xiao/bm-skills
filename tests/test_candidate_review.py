@@ -28,8 +28,16 @@ def setup_bound(p, gate='Q1_character'):
         'frames':[{'frame':i,'camera':{'name':'fixture'}} for i in (1,2,3)]}
     signature=hashlib.sha256(json.dumps(state_data,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     state = dump(p/'state.json',{'protocol':'bm-scene-state/1.0','state':state_data,'scene_signature':signature})
+    policy = dump(p/'policy.json', {'protocol':'bm-policy-retrieval/1','retrieval_state':'complete',
+        'query_topics':['Q0/Q1 formal review tolerance'],'retrieved_at':'2026-12-19T00:00:00Z',
+        'retrieval_summary_hashes':['a'*64], 'synthesis':[{'topic':'Q0/Q1 formal review tolerance',
+        'applicability':'current project','decision':'Temporary review policy synthesized for this fixture.',
+        'conflicts':[],'assumptions':[],'user_decision_required':False}], 'unknowns':[],
+        'visual_pass':'user_only', 'project_binding':{'source_video_sha256':digest(source),'shots_sha256':digest(shots)},
+        'gate_decisions':[{'gate':gate,'applicability':'current project','decision':'Use evidence-based qualitative review.',
+        'conflicts':[],'user_decision_required':False,'relative_tolerances':([{'name':'camera distance','tolerance_pct':5,'unit':'m','basis':'temporary project measurement rule'}] if gate == 'Q0_scene' else [])}]})
     args = ['prepare','--source',source,'--render',render,'--shots',shots,'--gate',gate,'--candidate-id','R-test',
-            '--scene-state',state]
+            '--scene-state',state,'--policy-receipt',policy]
     if gate=='Q0_scene':
         args.append('--formal')
     if gate=='Q1_character':
@@ -139,3 +147,43 @@ def test_historical_bound_review_needs_matching_detached_documents(tmp_path):
     v=json.loads((tmp_path/'historical.json').read_text()); assert v['candidate_evidence_source']=='verified_detached'
     original=(detached/'scene-state.json').read_bytes();(detached/'scene-state.json').write_text('{}');r=call(*args);assert r.returncode==2
     (detached/'scene-state.json').write_bytes(original); (detached/'shots.json').write_bytes(b'[]'); assert call(*args).returncode==2
+
+
+def test_formal_policy_receipt_is_candidate_bound_and_fail_closed(tmp_path):
+    manifest, reviews, args = setup_bound(tmp_path, 'Q0_scene')
+    # The original receipt is copied byte-for-byte and its digest is sealed by the manifest.
+    receipt = json.loads((manifest.parent/'policy-receipt.json').read_text())
+    assert receipt['project_binding']['source_video_sha256'] == json.loads(manifest.read_text())['source_video']['sha256']
+    assert json.dumps(receipt, sort_keys=True) == json.dumps(json.loads(Path(args[args.index('--policy-receipt')+1]).read_text()), sort_keys=True)
+    good = copy.deepcopy(reviews)
+    good['records'][0]['metrics'] = [{'name':'camera distance','reference_value':10,'model_value':10.4,
+        'unit_or_basis':'m','relative_error_pct':4,'tolerance_pct':5}]
+    proc, report = check(manifest, good, True)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    mismatched = copy.deepcopy(good)
+    mismatched['records'][0]['metrics'][0]['tolerance_pct'] = 4
+    proc, _ = check(manifest, mismatched, True)
+    assert proc.returncode == 1 and 'does not match policy receipt' in proc.stdout
+    unknown = copy.deepcopy(receipt)
+    unknown['gate_decisions'][0].update(applicability='unknown', conflicts=['retrieved rules conflict'], user_decision_required=True)
+    unknown['unknowns'] = ['Q0 tolerance unresolved']
+    dump(manifest.parent/'policy-receipt.json', unknown)
+    proc, report = check(manifest, reviews, True)
+    assert proc.returncode == 2 and report is None and 'SHA-256 mismatch' in proc.stdout
+
+
+def test_prepare_blocks_unresolved_policy_and_rejects_wrong_candidate_identity(tmp_path):
+    _, _, args = setup_bound(tmp_path, 'Q0_scene')
+    receipt_path = Path(args[args.index('--policy-receipt')+1])
+    data = json.loads(receipt_path.read_text())
+    data['gate_decisions'][0].update(applicability='unknown', conflicts=['unresolved conflict'], user_decision_required=True)
+    data['unknowns'] = ['resolve Q0 applicability']
+    dump(receipt_path, data)
+    blocked = call(*args, '--out', tmp_path/'blocked')
+    assert blocked.returncode == 3 and 'BLOCKED' in blocked.stderr and not (tmp_path/'blocked').exists()
+    data['gate_decisions'][0].update(applicability='current project', conflicts=[], user_decision_required=False)
+    data['unknowns'] = []
+    data['project_binding']['source_video_sha256'] = '0' * 64
+    dump(receipt_path, data)
+    mismatch = call(*args, '--out', tmp_path/'mismatch')
+    assert mismatch.returncode == 2 and 'identity does not match' in mismatch.stderr and not (tmp_path/'mismatch').exists()

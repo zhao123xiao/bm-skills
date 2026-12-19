@@ -17,3 +17,8 @@ def within_tolerance(error_pct: float, tolerance_pct: float) -> bool:
     if not math.isfinite(error) or not math.isfinite(tolerance) or error < 0 or tolerance < 0:
         raise ValueError("error and tolerance must be finite non-negative percentages")
     return error <= tolerance or math.isclose(error, tolerance, rel_tol=1e-12, abs_tol=1e-12)
+
+
+def valid_scene_limit(limit: float | None) -> bool:
+    """Ceiling for declared relative Q0 comparisons, independent of Q1."""
+    return type(limit) in (int, float) and 0 <= limit <= 5.0

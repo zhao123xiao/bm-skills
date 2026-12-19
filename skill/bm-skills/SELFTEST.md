@@ -40,7 +40,7 @@ py -3.12 -m pip install "Pillow>=10" "jsonschema>=4.18" numpy opencv-python
    py -3.12 .\bm-skills\tools\measurement_failure_ledger_selfcheck.py
    ```
 
-   成功时各项输出以 `PASS:` 开头。只有需要核对 Ocean Piano 项目证据时才另传 `--project <项目目录>`；该路径不是随包提供的内容。
+   成功时各项输出以 `PASS:` 开头。仅运行通用合成正反例。历史项目使用当时冻结的验证器。
 
 ## 缓存与摘要范围
 
@@ -71,7 +71,7 @@ py -3.12 -B -m unittest discover -s .\tools\survey_discovery\tests -v
 py -3.12 -B -m unittest tools\rtx3060\tests\test_worker.py -v
 ```
 
-6 个数值门测试覆盖精确 `5.00%`、小于/大于边界、浮点窄舍入、零基准和非有限数；域名回归覆盖 HTTPS/loopback、远端 HTTP 拒绝、跨域凭据拒绝、重定向失败和精确 KB 身份。没有本机授权令牌时，只跑模拟回归，不把公网连通说成现场 WeKnora 认证成功。
+数值门测试覆盖项目容差的等值、边界、浮点窄舍入、零基准和非有限数；域名回归覆盖 HTTPS/loopback、远端 HTTP 拒绝、跨域凭据拒绝、重定向失败和精确 KB 身份。没有本机授权令牌时，只跑模拟回归，不把公网连通说成现场 WeKnora 认证成功。
 
 Windows 端（不能在 Linux shell 中用实际 NVIDIA 硬件结果代替）运行：
 
@@ -88,3 +88,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\rtx3060\Read-Adaptat
 ## 2.6.2 帧描述路由回归
 
 在解压出的技能根执行 `py -3 -B -m unittest discover -s tools/tests -p test_frame_caption_gate.py -v`。正例必须是原图、准确占位标签及真实图像向量；反例包括真实 VLM、背景 Wiki、错标签、缺失执行轨迹、自动 OCR 与缺少标记。操作顺序见 [3060 单帧测试](tools/frame_write/README.md)。
+
+## 2.8.0 WeKnora API 工作流
+
+Windows 接手步骤见[四阶段测试](references/weknora-api.md)。在 Git 仓库根目录执行 `python -B -m pytest -q tests/test_weknora_roundtrip.py skill/bm-skills/tools/tests` 可离线复核。回环测试用模拟数据、真实 CLI 和回执校验器，包含跨库拒绝、409、超时、重复帧、分页漂移、配置错误、首帧失败和篡改回执。

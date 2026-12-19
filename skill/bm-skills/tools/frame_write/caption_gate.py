@@ -10,15 +10,15 @@ STUB = 'whitebox-label-stub'
 LABEL_URL = 'http://host.docker.internal:3317/v1'
 
 
-def processing(label, url):
-    require(url == LABEL_URL, 'unexpected_label_endpoint')
+def processing(label, url, *, model=STUB, endpoint=LABEL_URL):
+    require(url and url == endpoint, 'unexpected_label_endpoint')
     require(isinstance(label, str) and re.fullmatch(r'[^<>\r\n]{1,180}', label), 'invalid_frame_label')
     return {
         'enable_multimodel': True, 'image_vector_enabled': True, 'summary_enabled': False,
         'graph_enabled': False, 'question_generation_config': {'enabled': False},
         'image_pipeline': 'default',
         'image_pipeline_params': {'default.ocr_enabled': False, 'default.caption_enabled': True},
-        'vlm_config': {'enabled': True, 'model_name': STUB, 'base_url': LABEL_URL,
+        'vlm_config': {'enabled': True, 'model_name': model, 'base_url': url,
                        'interface_type': 'openai', 'custom_instructions': f'Return exactly this frame label: <<WB_LABEL:{label}>>'},
     }
 
@@ -35,22 +35,22 @@ def check_kb(kb, kb_id, name, tenant, model_id):
     require((kb.get('auto_tag_config') or {}).get('enabled',False) is False, 'kb_auto_tag_enabled_no_upload', 409)
 
 
-def check_document(d, kb_id, tenant, did, label, model_id, channel, metadata):
+def check_document(d, kb_id, tenant, did, label, model_id, channel, metadata, *, model=STUB, endpoint=LABEL_URL):
     require((d.get('knowledge_base_id'),d.get('tenant_id'),d.get('id'),d.get('embedding_model_id'),d.get('channel'),d.get('parse_status')) ==
             (kb_id,tenant,did,model_id,channel,'completed'), 'wrong_caption_document', 409)
     dm = d.get('metadata') or {}
     require(all(dm.get(k)==v for k,v in metadata.items()), 'caption_document_binding_mismatch', 409)
     cfg = dm.get('process_overrides') or {}; vlm = cfg.get('vlm_config') or {}; params = cfg.get('image_pipeline_params') or {}
     # A non-empty model_id takes precedence over the inline endpoint, even if its display name looks correct.
-    require(not vlm.get('model_id') and vlm.get('model_name') == STUB and vlm.get('base_url') == LABEL_URL and
+    require(not vlm.get('model_id') and vlm.get('model_name') == model and vlm.get('base_url') == endpoint and
             vlm.get('enabled') is True and vlm.get('interface_type') == 'openai' and
-            vlm.get('custom_instructions') == processing(label,LABEL_URL)['vlm_config']['custom_instructions'] and
+            vlm.get('custom_instructions') == processing(label,endpoint,model=model,endpoint=endpoint)['vlm_config']['custom_instructions'] and
             cfg.get('enable_multimodel') is True and cfg.get('image_vector_enabled') is True and cfg.get('image_pipeline')=='default' and
             cfg.get('summary_enabled') is False and params.get('default.ocr_enabled') is False and params.get('default.caption_enabled') is True,
             'wrong_stored_caption_route', 409)
 
 
-def trace_attestation(doc, label, did):
+def trace_attestation(doc, label, did, *, model=STUB):
     """Check execution evidence, not only config. An unavailable trace is not a pass."""
     attempt=doc.get('attempt');root=doc.get('trace') or {}
     require(doc.get('knowledge_id')==did and doc.get('parse_status')=='completed' and type(attempt) is int and attempt>0 and
@@ -73,7 +73,7 @@ def trace_attestation(doc, label, did):
             o.get('ocr.result')=='skipped_disabled' and o.get('image_vector')=='indexed' and o.get('indexed') is True and
             cf.get('default.ocr_enabled') is False and cf.get('default.caption_enabled') is True and o.get('caption.preview')==label and
             o.get('caption.chars')==len(label), 'caption_trace_not_exact_local_label',409)
-    return {'verified':True,'model':STUB,'route':'pinned_local_inline','label':label,'ocr':False,'summary':False,
+    return {'verified':True,'model':model,'route':'pinned_local_inline','label':label,'ocr':False,'summary':False,
             'trace_attempt':attempt,'image_span':images[0]['name'],'evidence':'document_overrides+completed_image_span+exact_caption'}
 
 

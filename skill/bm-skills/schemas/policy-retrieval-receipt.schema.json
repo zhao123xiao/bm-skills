@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whitebox.local/policy-retrieval/1/schema.json",
+  "title": "Temporary project policy synthesis receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "retrieval_state", "query_topics", "retrieved_at", "retrieval_summary_hashes", "synthesis", "unknowns", "visual_pass", "project_binding", "gate_decisions"],
+  "properties": {
+    "protocol": {"const": "bm-policy-retrieval/1"},
+    "retrieval_state": {"const": "complete"},
+    "query_topics": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "retrieved_at": {"type": "string", "format": "date-time"},
+    "retrieval_summary_hashes": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}},
+    "synthesis": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/synthesis"}},
+    "unknowns": {"type": "array", "maxItems": 0},
+    "visual_pass": {"const": "user_only"},
+    "project_binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source_video_sha256", "shots_sha256"],
+      "properties": {
+        "source_video_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "shots_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+      }
+    },
+    "gate_decisions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/gate"}}
+  },
+  "$defs": {
+    "synthesis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["topic", "applicability", "decision", "conflicts", "assumptions", "user_decision_required"],
+      "properties": {
+        "topic": {"type": "string", "minLength": 1},
+        "applicability": {"enum": ["current project", "unknown", "project profile", "not applicable"]},
+        "decision": {"type": "string", "minLength": 1},
+        "conflicts": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "assumptions": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "user_decision_required": {"type": "boolean"}
+      }
+    },
+    "gate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["gate", "applicability", "decision", "conflicts", "user_decision_required", "relative_tolerances"],
+      "properties": {
+        "gate": {"enum": ["Q0_scene", "Q1_character"]},
+        "applicability": {"enum": ["current project", "unknown", "project profile", "not applicable"]},
+        "decision": {"type": "string", "minLength": 1},
+        "conflicts": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "user_decision_required": {"type": "boolean"},
+        "relative_tolerances": {"type": "array", "items": {"$ref": "#/$defs/tolerance"}}
+      }
+    },
+    "tolerance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "tolerance_pct", "unit", "basis"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "tolerance_pct": {"type": "number", "minimum": 0, "maximum": 100},
+        "unit": {"type": "string", "minLength": 1},
+        "basis": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

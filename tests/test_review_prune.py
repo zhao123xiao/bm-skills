@@ -65,10 +65,17 @@ def setup_formal(tmp_path):
     signature = hashlib.sha256(json.dumps(state_data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     state = dump(tmp_path / "state.json", {"protocol": "bm-scene-state/1.0", "state": state_data,
                                            "scene_signature": signature})
+    receipt = dump(tmp_path / "policy.json", {"protocol":"bm-policy-retrieval/1", "retrieval_state":"complete",
+        "query_topics":["Q0 review"], "retrieved_at":"2026-12-19T00:00:00Z", "retrieval_summary_hashes":["a"*64],
+        "synthesis":[{"topic":"Q0 review", "applicability":"current project", "decision":"fixture policy",
+            "conflicts":[], "assumptions":[], "user_decision_required":False}], "unknowns":[], "visual_pass":"user_only",
+        "project_binding":{"source_video_sha256":digest(source), "shots_sha256":digest(shots)},
+        "gate_decisions":[{"gate":"Q0_scene", "applicability":"current project", "decision":"qualitative review",
+            "conflicts":[], "user_decision_required":False, "relative_tolerances":[]}]})
     out = tmp_path / "run"
     prepared = call("prepare", "--formal", "--source", source, "--render", render, "--shots", shots,
                     "--gate", "Q0_scene", "--candidate-id", "R-test", "--scene-state", state,
-                    "--out", out)
+                    "--policy-receipt", receipt, "--out", out)
     assert prepared.returncode == 0, prepared.stderr
     manifest = out / "manifest.json"
     pass_reviews = dump(tmp_path / "reviews-pass.json", reviews_for(manifest, blocked=False))

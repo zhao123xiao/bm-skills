@@ -11,7 +11,7 @@
     verify         全量核对：缓存文件哈希、帧包 SHA、缓存向量 vs 库内向量（全部 ≥0.9999）、首/中/尾直调嵌入抽检
     refresh-index  关键帧回写后刷新 vector-index.jsonl / cache-meta.json 的关键帧字段（不动向量）
     info           打印缓存概况
-用法：<venv313>\\Scripts\\python.exe -I wb_vec_cache.py build [--config video.json] [--env wb-env.json]
+用法：<venv313>\\Scripts\\python.exe -I wb_vec_cache.py build --config video.json [--env wb-env.json]
 其他工具用 get_vectors() 读向量：缓存有效就用缓存，无效就回落到知识库（并提示重建）。
 退出码：0 通过 / 1 出错 / 2 配置或帧包不符 / 3 缓存无效或核对不通过
 """
@@ -60,6 +60,8 @@ def _frames_digest(rows):
 
 def same_as_map():
     """从 frames.jsonl（入库输出）读同帧复用关系 {frame: 源帧}。"""
+    if ing.remote is not None:
+        return ing.remote.aliases
     p = ing.out_dir() / "frames.jsonl"
     m = {}
     if p.is_file():
@@ -73,6 +75,10 @@ def same_as_map():
 
 def load_kb_vectors():
     """从 WeKnora 数据库读全帧 image_vector。返回 (kb, V[N×D], info{frame: {knowledge_id, sha256, label}})。"""
+    if ing.remote is not None:
+        exported = ing.remote.export()
+        ing.EMBED_MODEL_ID = ing.ENV["embed_model_id"]
+        return exported
     kb = ing.kb_id_by_name()
     rows = ing.db_rows(
         "SELECT k.metadata::jsonb->>'frame', k.id, coalesce(k.metadata::jsonb->>'sha256',''), "
@@ -104,6 +110,11 @@ def load_kb_vectors():
 
 def kb_keyframes(kb):
     """库内 custom_metadata.role=keyframe 的帧号（关键帧的权威来源）。"""
+    if ing.remote is not None:
+        live, _, info = load_kb_vectors()
+        if live != kb:
+            raise ing.Fault("keyframe_kb_mismatch")
+        return sorted(f for f,row in info.items() if row["is_keyframe"])
     rows = ing.db_rows(
         "SELECT metadata::jsonb->>'frame', 'x' FROM public.knowledges "
         f"WHERE knowledge_base_id='{kb}' AND deleted_at IS NULL AND custom_metadata::jsonb->>'role'='keyframe';")
@@ -162,7 +173,8 @@ def build():
                      "bytes": p.stat().st_size, "knowledge_id": kinfo.get("knowledge_id"), "same_as": src, "file": str(p)})
     if bad:
         print(f"✗ 帧包与知识库 metadata.sha256 不一致的帧：{bad[:20]}（帧包被改过？先重新入库）", file=sys.stderr); sys.exit(2)
-    keyframes = kb_keyframes(kb)
+    keyframes = (sorted(f for f,row in info.items() if row["is_keyframe"])
+                 if ing.remote is not None else kb_keyframes(kb))
     d = cache_dir()
     d.mkdir(parents=True, exist_ok=True)
     import io
@@ -177,6 +189,8 @@ def build():
             "image_prompt": ing.IMAGE_PROMPT, "vectors_sha256": _sha_bytes(raw), "frames_sha256": _frames_digest(base),
             "keyframes": keyframes, "keyframes_source": "weknora custom_metadata.role=keyframe",
             "built_at": now, "refreshed_at": now, "built_by": "wb_vec_cache build"}
+    if ing.remote is not None:
+        meta.update(origin=ing.BASE, mode="api", label_model=ing.STUB_NAME)
     _write_index(_index_rows(base, V, keyframes), meta)
     print(f"✓ 缓存已建：{ing.TOTAL_FRAMES} 帧 × {V.shape[1]} 维，关键帧 {len(keyframes)} 个，"
           f"同帧复用 {len(sa)} 帧 → {d}")
@@ -195,6 +209,10 @@ def load(check_files=True):
     expect = {"cache_version": CACHE_VERSION, "video": ing.VIDEO_NAME, "total_frames": ing.TOTAL_FRAMES,
               "cuts": ing.CUTS, "dim": ing.EMBED_DIM, "chunk_type": CHUNK_TYPE, "embed_model_id": ing.EMBED_MODEL_ID,
               "image_prompt": ing.IMAGE_PROMPT}
+    if ing.remote is not None:
+        kb = ing.remote.kb()
+        expect.update(origin=ing.BASE, mode="api", label_model=ing.STUB_NAME, label_prefix=ing.LABEL_PREFIX,
+                      kb_id=kb["id"], embed_model_id=kb["embedding_model_id"])
     for k, v in expect.items():
         if meta.get(k) != v:
             raise CacheInvalid(f"cache-meta.{k}={meta.get(k)!r} 与当前配置 {v!r} 不符")
@@ -202,12 +220,19 @@ def load(check_files=True):
         raise CacheInvalid("vectors.f32.npy 哈希与 cache-meta 不符")
     import io
     V = np.load(io.BytesIO(raw))
-    if V.shape != (ing.TOTAL_FRAMES, ing.EMBED_DIM):
+    if V.shape != (ing.TOTAL_FRAMES, ing.EMBED_DIM) or V.dtype != np.float32 or not np.isfinite(V).all():
         raise CacheInvalid(f"向量形状 {V.shape} 不符")
     if [r["frame"] for r in rows] != list(range(ing.TOTAL_FRAMES)):
         raise CacheInvalid("vector-index.jsonl 帧号不是 0..N-1")
     if _frames_digest(rows) != meta.get("frames_sha256"):
         raise CacheInvalid("vector-index.jsonl 的帧 SHA 摘要与 cache-meta 不符")
+    if ing.remote is not None:
+        from wb_kb_ingest_api import frame_meta
+        for r, (m, path, size) in zip(rows, frame_meta(ing.remote.video, ing.ENV)):
+            if (Path(r['file']).resolve()!=path or r['sha256']!=m['sha256'] or r['bytes']!=size
+                    or r['label']!=m['ref_label'] or r['shot']!=m['shot']
+                    or check_files and (not path.is_file() or ing.sha256_file(path)!=m['sha256'])):
+                raise CacheInvalid('cache and local manifest differ')
     if check_files:
         for r in rows:
             p = Path(r["file"])
@@ -248,17 +273,27 @@ def verify():
     for f, k in info.items():
         if k["sha256"] and k["sha256"] != rows[f]["sha256"]:
             problems.append(f"帧 {f} 与库内 metadata.sha256 不符")
-    kfs = kb_keyframes(kb)
+    if ing.remote is not None:
+        kfs = sorted(f for f,row in info.items() if row['is_keyframe'])
+        if not np.array_equal(V,Vk) or any(r['knowledge_id']!=info.get(r['frame'],{}).get('knowledge_id')
+                or r['same_as']!=ing.remote.aliases.get(r['frame']) for r in rows):
+            problems.append('API vector or document mapping changed')
+        if _index_rows(rows,V,kfs) != rows:
+            problems.append('keyframe coverage index drift')
+    else:
+        kfs = kb_keyframes(kb)
     if kfs != meta.get("keyframes"):
         problems.append(f"关键帧与库内不一致（缓存 {len(meta.get('keyframes') or [])} / 库内 {len(kfs)}）→ 运行 refresh-index")
-    etok = ing.emb_token()
+    etok = ing.emb_token() if ing.remote is None else None
     N = len(V)
     spot = []
-    for f in sorted({0, N // 2, N - 1}):
+    for f in (sorted({0, N // 2, N - 1}) if ing.remote is None else []):
         c = float(V[f] @ ing.embed_direct(rows[f]["file"], etok))
         spot.append({"frame": f, "cos": round(c, 6)})
         if c < 0.9999:
             problems.append(f"帧 {f} 直调嵌入余弦 {c:.6f} < 0.9999")
+    if ing.remote is not None:
+        spot = "API 使用主机逐帧回执哈希核验"
     print(f"缓存 vs 库内：最小余弦 {float(cos.min()):.6f}；直调抽检 {spot}；关键帧 {len(kfs)} 个")
     if problems:
         print("✗ 核对不通过：\n  " + "\n  ".join(problems), file=sys.stderr); return 3
@@ -288,6 +323,8 @@ def info():
         meta, V, rows = load(check_files=False)
     except CacheInvalid as e:
         print(f"✗ 缓存无效：{e}", file=sys.stderr); return 3
+    if ing.remote is not None and kb_keyframes(meta["kb_id"]) != meta["keyframes"]:
+        raise ing.Fault("cache_out_of_date_refresh_index")
     by_shot = {}
     for r in rows:
         s = by_shot.setdefault(r["shot"], {"frames": 0, "keyframes": 0, "max_dist": 0.0})
@@ -315,4 +352,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ing.cli(main)

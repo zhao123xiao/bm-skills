@@ -19,16 +19,24 @@ def frame(path, value, size=(160, 90)):
     return path
 
 
+def thresholds(path):
+    path.write_text(json.dumps({"black_level_abs": 1, "highlight_abs": 1,
+                                "contrast_stops_abs": 1, "region_mean_pct": 100,
+                                "shadow_to_lit_ratio_pct": 100}), encoding="utf-8")
+    return path
+
+
 def test_compare_flags_bright_render(tmp_path):
     src = frame(tmp_path / "src.png", 90)
     good = frame(tmp_path / "good.png", 90)
     bright = frame(tmp_path / "bright.png", 160)
 
-    ok = call("--source", src, "--render", good, "--out", tmp_path / "ok.json")
+    threshold_file = thresholds(tmp_path / "thresholds.json")
+    ok = call("--source", src, "--render", good, "--thresholds", threshold_file, "--out", tmp_path / "ok.json")
     assert ok.returncode == 0, ok.stderr
     assert json.loads((tmp_path / "ok.json").read_text(encoding="utf-8"))["comparison"]["verdict"] == "pass"
 
-    bad = call("--source", src, "--render", bright, "--out", tmp_path / "bad.json")
+    bad = call("--source", src, "--render", bright, "--thresholds", threshold_file, "--out", tmp_path / "bad.json")
     assert bad.returncode == 1
     assert "median_p50" in bad.stdout
 
@@ -52,8 +60,9 @@ def test_batch_aggregates_and_marks_failing_frames(tmp_path):
 
     report = tmp_path / "batch.json"
     csv = tmp_path / "batch.csv"
+    threshold_file = thresholds(tmp_path / "thresholds.json")
     result = call("--source-dir", source_dir, "--render-dir", render_dir, "--start", "0", "--end", "2",
-                  "--out", report, "--csv", csv, "--report", tmp_path / "batch.md")
+                  "--thresholds", threshold_file, "--out", report, "--csv", csv, "--report", tmp_path / "batch.md")
     assert result.returncode == 1, result.stdout + result.stderr
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["mode"] == "batch"
@@ -71,6 +80,8 @@ def test_batch_reports_missing_frames(tmp_path):
     render_dir = tmp_path / "rnd"; render_dir.mkdir()
     frame(source_dir / "f000000.jpg", 90)
     frame(render_dir / "0001.png", 90)
-    result = call("--source-dir", source_dir, "--render-dir", render_dir, "--start", "0", "--end", "2")
-    assert result.returncode == 0
+    threshold_file = thresholds(tmp_path / "thresholds.json")
+    result = call("--source-dir", source_dir, "--render-dir", render_dir, "--start", "0", "--end", "2",
+                  "--thresholds", threshold_file)
+    assert result.returncode == 3  # Missing frames leave the project comparison incomplete.
     assert "missing" in result.stdout.lower() or "WARN" in result.stdout

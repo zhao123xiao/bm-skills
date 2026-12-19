@@ -106,7 +106,7 @@ class CaptionRoute(unittest.TestCase):
             pre={'ready':True,'kb_id':self.kb,'tenant_id':8,'kb_name':'synthetic','probe_frame':1,'frames':133,'model':common.MODEL,'model_id':'real-image-model','dim':2048,'label_url':gate.LABEL_URL}
             cases=[[common.Fault('unavailable',503)],[{**pre,'label_url':'https://other.invalid/v1'}],[pre,{'data':{**self.kbrec,'auto_tag_config':{'enabled':True}}}]]
             for replies in cases:
-                with patch.object(one_frame,'select',return_value=(b'image',{'sha256':'a'*64})),patch.object(one_frame,'auth',return_value={}),patch.object(one_frame,'api_json',side_effect=replies),patch.object(one_frame,'http') as post,self.assertRaises(common.Fault):one_frame.run(args)
+                with patch.object(one_frame.wb_env,'api_mode',return_value=False),patch.object(one_frame.wb_env,'load_env',return_value=({'weknora_base':'https://example.invalid'},'fixture')),patch.object(one_frame,'select',return_value=(b'image',{'sha256':'a'*64})),patch.object(one_frame,'auth',return_value={}),patch.object(one_frame,'api_json',side_effect=replies),patch.object(one_frame,'http') as post,self.assertRaises(common.Fault):one_frame.run(args)
                 post.assert_not_called();self.assertFalse(args.out.exists())
 
 

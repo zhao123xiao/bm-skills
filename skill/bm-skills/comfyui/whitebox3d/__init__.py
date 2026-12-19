@@ -84,11 +84,11 @@ class WBFramePackage:
         return {"required": {
             "video": ("STRING", {"default": ""}),
             "shots_json": ("STRING", {"default": ""}),
-            "keyframes": ("STRING", {"default": "0"}),
+            "keyframes": ("STRING", {"default": ""}),
             "pkg_dir": ("STRING", {"default": _output("pkg")}),
             "jpeg_quality": ("INT", {"default": 95, "min": 60, "max": 100}),
         }, "optional": {
-            "mode": (["one_step", "none", "add_keyframes"], {"default": "one_step"}),
+            "mode": (["none", "add_keyframes", "one_step"], {"default": "none"}),
             "keyframes_json": ("STRING", {"default": "", "tooltip": "add_keyframes 用：wb_keyframe_commit 输出的 keyframes.json"}),
         }}
 
@@ -447,7 +447,11 @@ class WBLightProbe:
             "out_json": ("STRING", {"default": _output("light.json")}),
             "out_report": ("STRING", {"default": _output("light.md")}),
         },
-        "optional": {"render_image": ("IMAGE", {"default": None})},
+        "optional": {
+            "render_image": ("IMAGE", {"default": None}),
+            "thresholds_json": ("STRING", {"default": ""}),
+            "samples_json": ("STRING", {"default": ""}),
+        },
         }
 
     RETURN_TYPES = ("STRING", "STRING")
@@ -456,7 +460,8 @@ class WBLightProbe:
     CATEGORY = "3D白膜"
     OUTPUT_NODE = True
 
-    def run(self, mode, image, render, out_json, out_report, render_image=None):
+    def run(self, mode, image, render, out_json, out_report, render_image=None,
+            thresholds_json="", samples_json=""):
         if render_image is not None:
             render = _tensor_to_png(render_image, _output("light_render_tmp.png"))
         cmd = [SYS_PY, SKILL_TOOLS / "light_probe.py"]
@@ -464,11 +469,16 @@ class WBLightProbe:
             cmd += ["--source", image, "--render", render]
         else:
             cmd += ["--image", image]
+        if thresholds_json.strip():
+            cmd += ["--thresholds", thresholds_json.strip()]
+        if samples_json.strip():
+            cmd += ["--samples", samples_json.strip()]
         Path(out_json).parent.mkdir(parents=True, exist_ok=True)
         cmd += ["--out", out_json]
         r = _run(cmd, timeout=600)
-        # compare 模式用 exit 1 表示"判定不通过"，不是执行错误
-        if r["rc"] != 0 and not (r["rc"] == 1 and mode == "compare" and not r["stderr"].strip() and Path(out_json).is_file()):
+        # compare 用 1 表示阈值失败、3 表示没有足够项目阈值；二者都会写有效测量报告。
+        if r["rc"] not in (0, 1, 3) or (r["rc"] != 0 and
+                not (mode == "compare" and not r["stderr"].strip() and Path(out_json).is_file())):
             raise RuntimeError(f"light_probe 失败 rc={r['rc']}: {r['stderr'][-300:]}")
         try:
             from pathlib import Path as _P
@@ -688,7 +698,7 @@ class WBKeyframes:
         return {"required": {
             "video": ("STRING", {"default": ""}),
             "out_json": ("STRING", {"default": _output("keyframes.json")}),
-            "k": ("INT", {"default": 14, "min": 2, "max": 64}),
+            "k": ("INT", {"default": 0, "min": 0, "max": 64}),
             "cut_frames": ("STRING", {"default": ""}),
         }}
 
@@ -699,9 +709,9 @@ class WBKeyframes:
     OUTPUT_NODE = True
 
     def run(self, video, out_json, k, cut_frames):
-        print("[3D白膜] WARNING: WBKeyframes 已被取代（bm-skills 2.4.0 起）——关键帧改由全帧向量入库后 Agent 判定："
-              "WBFramePackage(mode=none) → wb_kb_ingest → WBVecCache(build) → wb_keyframe_candidates → Agent → "
-              "wb_keyframe_commit → WBFramePackage(mode=add_keyframes)。本节点只为旧工作流保留，不进生产。", flush=True)
+        print("[3D白膜] WARNING: WBKeyframes 是旧兼容通道；首选全帧候选后由 Agent 按本片测绘选帧。", flush=True)
+        if k < 1:
+            raise RuntimeError("旧关键帧通道必须显式设置本片 k；不使用固定默认帧数")
         r = _run([SYS_PY, MYTOOLS / "wb_keyframes.py", "--video", video, "--out", out_json,
                   "--k", str(k), "--cut-frames", cut_frames], timeout=1800)
         if r["rc"] != 0:

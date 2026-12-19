@@ -23,9 +23,13 @@
 
 ## 2. WeKnora 联网知识库（单独授权、最小权限）
 
-知识库已由用户提供域名时，使用 `https://kb.zhaoxiaoxiao.cloud` 的 HTTPS 主机，不将 `localhost` 当作远端服务器。先按本机设置生成 `templates/wb-env-3060-domain.example.json` → `~/.bm-skills/wb-env.json`，填写该机真实服务信息。知识库问答默认优先连接 `tools/rtx3060/weknora-mcp.example.json` 中的 WeKnora MCP：Streamable HTTP / HTTPS，仅限一个目标库，只开放五个只读工具，无添加/更新/删除权限。
+**2.8.0 视频帧 API Key 任务** 直接阅读[3060 接手步骤](../../references/weknora-api.md)。只使用 `BM_WEKNORA_*` 与获准的帧包，按首帧回执决定是否继续。无需在 3060 检查本地向量模型或数据库。不要更动该机已适配的 ComfyUI。
 
-若目标运行 Claude Code，管理员安全提供此 endpoint 的专属 token 后，在这台笔记本本地运行 `tools/rtx3060/Configure-WeKnoraMcp.ps1`，在隐藏输入框内提供 token。脚本用 Windows CurrentUser DPAPI 加密存储，并注册 Claude Code user-scope MCP；运行时由 `Get-WeKnoraHeaders.ps1` 读取凭据，token 不写入 `mcp.json` 或 CLI 参数。随后在 Claude Code `/mcp` 确认已连接，并检索 `BM-SCALE-5P-INCLUSIVE-1209`。若使用其他客户端，必须使用其正式支持的本机安全 credential 机制；`weknora-mcp.example.json` 中的 `${BM_WEKNORA_READONLY_TOKEN}` 只适用于确认支持环境变量插值的客户端。不得把管理员或浏览器 session token 当 MCP token。MCP 仅用于研究/读取，不提供逐帧 embedding 上传。
+### host 模式与可选的只读 MCP
+
+知识库已由用户提供域名时，使用当前任务明确指定的已批准 HTTPS 主机，不将 `localhost` 当作远端服务器。先按本机设置生成 `templates/wb-env-3060-domain.example.json` → `~/.bm-skills/wb-env.json`，填写该机真实服务信息。知识库问答默认优先连接 `tools/rtx3060/weknora-mcp.example.json` 中的 WeKnora MCP：Streamable HTTP / HTTPS，仅限一个目标库，只开放五个只读工具，无添加/更新/删除权限。
+
+若目标运行 Claude Code，管理员安全提供此 endpoint 的专属 token 后，在这台笔记本本地运行 `tools/rtx3060/Configure-WeKnoraMcp.ps1`，在隐藏输入框内提供 token。脚本用 Windows CurrentUser DPAPI 加密存储，并注册 Claude Code user-scope MCP；运行时由 `Get-WeKnoraHeaders.ps1` 读取凭据，token 不写入 `mcp.json` 或 CLI 参数。随后在 Claude Code `/mcp` 确认已连接，并针对当前任务实际决策主题发起语义检索，不固定历史查询或文档 ID。若使用其他客户端，必须使用其正式支持的本机安全 credential 机制；`weknora-mcp.example.json` 中的 `${BM_WEKNORA_READONLY_TOKEN}` 只适用于确认支持环境变量插值的客户端。不得把管理员或浏览器 session token 当 MCP token。MCP 仅用于研究/读取，不提供逐帧 embedding 上传。
 
 若 production_host_mode 需要调用 REST 上传内部测绘文件，只使用本机用户获准的个人 REST 凭据，单独存于本机权限受限的 token 文件 `~/.xiaoxiao/weknora-token`，每次读写显式核验目标库；不要将主制作机的管理 bearer token 复制到笔记本。
 
@@ -39,21 +43,23 @@ py -3.12 .\tools\weknora_domain.py --env "$env:USERPROFILE/.bm-skills/wb-env.jso
 
 不要照抄此 prompt 或主制作机中的 embedding 模型 ID/维数。`templates/wb-env-3060-domain.example.json` 将模型设为未核验占位；只有从该 3060 的本机服务及目标 WeKnora 库中实际读取并验证模型身份、维数后，才可替换占位配置。域名 API 可用**不代表**主机上已经具备 Qwen embedding 服务或用户工作流数据库访问。测绘向量阶段仍需核查 `embed_url`、模型 ID、维度与完整逐帧回执；本地 Docker/SQL 依赖不可达时，标 blocked 并与主机方协作采用受支持方案，不尝试公网暴露数据库。
 
-### 单独授权的远端写帧：只测指派帧（FV-03，必须执行）
+### 旧版固定项目单帧任务，只测指派帧（FV-03，必须执行）
 
 - 本任务不升级为制作主机或批量任务。**3060 上传原 JPEG → 主机 `whitebox-label-stub` 按帧标记返回固定标签 → 主机真实 `qwen3-vl-embedding-2b-int8` 对原图生成 2048 维 `image_vector`**。不要在笔记本装/启 embedding。标签不是视觉分析，也不是文本向量；不调用 DeepSeek 或任何真实 VLM/LLM，不做 OCR、摘要或后台 Wiki。这仅限入库阶段。
 - 使用 [随包操作手册](../frame_write/README.md)。Git 根入口 `scripts/frame_write/one_frame.py`；解压 Skill 根入口 `tools/frame_write/one_frame.py`；已有本机写帧 MCP 则用同一实现。先只读预检，通过才 `--apply` 一次；网络不确定或已有提交只 `--resume`。禁止网页默认上传、通用文档上传、只读 MCP 或无标记通用占位名作替代。Wiki/自动打标开启、标签服务不可用、401/403、原帧哈希或预期标签不符就报告阻塞，勿越权改设置。
 - 验收不能只看上传 200、解析完成或 2048 维：回执须有此文档的本机占位路由、完成的图像执行轨迹及精确标签、原图 SHA、库内 `image_vector`、同图直算余弦 ≥0.9999。没有 `caption_attestation.verified=true` 不得报通过。只报这一帧，不签整片与后续测绘。
 
-## 3. production_host_mode 全流程及门禁
+## 3. production_host_mode 全流程及项目规范检索
+
+开始制作前，按 `references/policy-retrieval.md` 针对尺寸容差、角色资产、制作顺序、Q0/Q1、叠加层范围、灯光和交付分别向获准的 WeKnora 经验库做语义检索，由模型临时综合适用口径。无需固定文档 ID，也不创建本地项目规范文件。记录查询主题、检索时间、结果摘要、冲突、未知项、临时决定及用户确认。若结果冲突、范围不明或缺少必要规范，标 `unknown` 并询问用户，暂停依赖该规则的步骤。二维屏幕叠加层默认不建模、不评分，只有检索结果或用户明确提出例外时才纳入。
 
 1. **源和时间轴**：锁定用户给定视频 SHA、帧数、原生尺寸、FPS/time_base、逐帧 PTS 与 cuts；保留原始帧完整可回溯。不得仅靠抽样确认全片。
 2. **向量与关键帧**：按 FV-03 区分上传端、占位描述和真实 embedding 主机；同视频知识库逐帧存入原图。只有在本机同时是经核实的 embedding 主机时，才使用本机 Qwen。核逐条帧身份、SHA 和 embedding 维度；依据向量召回关键帧后仍由 Agent 对原始帧选择/复核，保留首尾和变化点。不把 YOLO/开放词汇检测/SAM mask 当作资产、尺寸或关键帧真值。
 3. **测绘**：按原生源帧登记镜头、可见全部资产实例、简化几何结构、位置、朝向、相机/视差、照明—受光面—投影关系、帧号与 PTS、遮挡、量纲、测法/可信度和 `observed/inferred/unknown`。增强图只辅助身份猜测；新细节要有原片像素依据。可动部件不重复计资产；可拆件独立实例。争议可测边采用额外独立复测/裁决。
-4. **5% 独立逐项门**：可靠参照物用于定尺度；每个适用资产尺寸/比例/相对间距和每个对应关键帧的同口径可见投影尺寸独立核验：`abs(model-reference)/abs(reference)*100 <= 5`，**精确 5.00% 通过**，超过才退回。禁止跨资产/跨帧平均。若相机、参照物、边界或遮挡使 5% 无法验证，记 `unknown/无法判定`，不得声称通过；不可靠绝对标尺时只报告相对投影尺寸。角度、形状类别、镜头、光影有各自门，不能拿尺寸通过替代。
-5. **清单/场景/Q0**：根据测绘生成被审核的机器可读 scene manifest，Blender 读取清单建场景。资产可简化细节，但必须保几何关键结构、比例、位置、角度、遮挡与原片受光/阴影；不还原本色、纹理或光色。用户给的镜序、内容和时长优先；中途入场的人物不能强塞首帧。独立全帧 Q0 在人物制作前检查原片同帧对齐，退修影响帧及邻帧后按门禁要求重查。不能凭模型/脚本自测宣布视觉合格。
-6. **动作与指定 L3（仅 Q0 通过后）**：以独立任务包或本机授权源片抽取动作；记录源帧/PTS/人物身份/遮挡区间及实际设备。先在可写副本中检查目标 L3 `.blend` 并与源动作的骨骼、单位、轴向和转移适配器建立明确映射；保持目标权重/骨架结构，不做全局重建。检查每个关键动作的躯干姿势/时序、脚手可见接触、滑移、遮挡和网格穿插；烘焙，保存，**关闭并重开 `.blend`**，以重开后的渲染作证。若映射/接触/Q1 没证据就停在阻塞/诊断，不伪造“L3 完成”。
-7. **最终比较和交付**：在原片对应机位/帧制作同帧上下对照片/或并排对比视频；统一输出帧数、PTS/音轨对齐。最终交付只有白模视频、对比视频和可重新渲染该成片的 Blender 工程。不将 WeKnora ID、素材来源、测绘、审计或训练标签塞进客户工程。将证据和模型/任务决策放进授权的内部知识库。最终逐镜视觉签收属于用户，不替用户签。
+4. **尺寸与比例核验**：可靠参照物用于定尺度；对适用资产和对应关键帧按当前项目语义检索与用户决定确认的误差口径逐项核验。禁止跨资产/跨帧平均掩盖问题。若相机、参照物、边界或遮挡使判断无法完成，记 `unknown/无法判定` 并补充证据或询问用户。不可靠绝对标尺时只报告相对投影尺寸。角度、形状类别、镜头和光影分别记录，不能互相替代。
+5. **清单/场景/Q0**：根据测绘生成被审核的机器可读 scene manifest，Blender 读取清单建场景。资产简化程度与是否还原颜色、纹理、光色按当前项目规范确定，同时记录几何结构、比例、位置、角度、遮挡与光影的证据。用户给的镜序、内容和时长优先。审核范围及场景/角色制作先后按检索到的项目门禁执行，退修后按门禁要求复查。不能凭模型/脚本自测宣布视觉合格。
+6. **动作与项目指定角色资产**：以独立任务包或本机授权源片抽取动作；记录源帧/PTS/人物身份/遮挡区间及实际设备。先在可写副本中检查目标 L3 `.blend` 并与源动作的骨骼、单位、轴向和转移适配器建立明确映射；保持目标权重/骨架结构，不做全局重建。检查每个关键动作的躯干姿势/时序、脚手可见接触、滑移、遮挡和网格穿插；烘焙，保存，**关闭并重开 `.blend`**，以重开后的渲染作证。若映射/接触/Q1 没证据就停在阻塞/诊断，不伪造“L3 完成”。
+7. **最终比较和交付**：按检索到的项目交付规范制作对应画面对照并核对帧数、PTS 和音轨。成品格式、分辨率、编码、声音和交付文件清单均以本项目规范为准。不将 WeKnora ID、素材来源、测绘、审计或训练标签塞进客户工程。将证据和模型/任务决策放进授权的内部知识库。最终逐镜视觉签收属于用户，不替用户签。
 
 ## 4. 变更、隐私和回报
 

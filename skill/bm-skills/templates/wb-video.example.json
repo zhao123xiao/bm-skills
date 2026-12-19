@@ -1,8 +1,9 @@
 {
-  "_comment": "每个视频一份。video_name = 知识库名 = 帧包/交付包名；total_frames 必须等于帧包 all-frames 实际帧数；cuts 为切点帧号（镜头首帧）；label_prefix 可省，默认取视频名第二段 + 白膜参考。",
-  "video_name": "白膜-海上钢琴师-ET尹希乐-11",
-  "total_frames": 230,
-  "frame_pkg": "D:\\3D-test\\test-step1-20261201\\pkg",
-  "cuts": [110, 190],
-  "label_prefix": "海上钢琴师白膜参考"
+  "_comment": "Replace every placeholder with values for the current project before running. This template is intentionally invalid until total_frames and paths are supplied.",
+  "video_name": "REPLACE_WITH_VIDEO_NAME",
+  "total_frames": 0,
+  "frame_pkg": "REPLACE_WITH_FRAME_PACKAGE_PATH",
+  "cuts": [],
+  "label_prefix": "",
+  "max_keyframes_per_shot": null
 }

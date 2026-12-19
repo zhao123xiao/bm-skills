@@ -1,0 +1,41 @@
+name: bm-skills-compat
+x-common: &common
+  image: ${BM_READER_IMAGE:?Use a local image with python3 and psql}
+  pull_policy: never
+  user: '1000:1000'
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 32
+  mem_limit: 384m
+  networks: [weknora]
+  entrypoint: [/usr/bin/python3, -B, -u]
+services:
+  bm-skills-label-v1:
+    <<: *common
+    command: [/srv/bm/label.py]
+    ports: ["127.0.0.1:3318:3301"]
+    volumes:
+      - ./code:/srv/bm:ro
+  bm-skills-reader-v1:
+    <<: *common
+    command: [/srv/bm/service.py]
+    environment:
+      PGHOST: xiaoxiao-paradedb
+      PGUSER: bm_skills_reader
+      PGDATABASE: weknora
+      PGCONNECT_TIMEOUT: '3'
+      PGPASSFILE: /run/db/pgpass
+    volumes:
+      - ./code:/srv/bm:ro
+      - dbpass:/run/db:ro
+      - ${BM_HOST_MODEL_TOKEN:?Host-only model credential}:/run/model-token:ro
+networks:
+  weknora:
+    external: true
+    name: xiaoxiao_xiaoxiao-net
+volumes:
+  dbpass:
+    external: true
+    name: bm-skills-reader-v1-db

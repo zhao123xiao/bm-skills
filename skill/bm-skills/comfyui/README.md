@@ -46,3 +46,7 @@
 Cycles 的 `WHITEBOX3D_CYCLES_DEVICE` 默认 `AUTO`：仅从 Blender 实际枚举到的后端选取（先 OptiX/CUDA），没有可用后端则用 CPU。要验证 3060 而不接受回退，在启动 ComfyUI 之前设置 `$env:WHITEBOX3D_CYCLES_DEVICE="OPTIX"`（或 `CUDA`）；找不到指定设备即失败。日志/渲染元数据记录所选后端。提供已有 .blend 时保留其活动相机、灯光和世界；只从 manifest 做诊断预览时才创建示意灯光与机位。
 
 子工具默认用启动 ComfyUI 的 Python；如需独立环境，启动前设置 `WHITEBOX3D_PYTHON` 为该解释器的绝对路径。默认写入本机 ComfyUI 输出目录下的 `whitebox3d`；可用 `WHITEBOX3D_OUTPUT` 指定输出根。输入文件由任务明确提供；旧工作流中保存的绝对路径仍须替换。插件可读写本机文件并启动受信任的本机工具，**仅在受信任的本机 ComfyUI 和工作流中使用，不要将这组节点开放到公网**。本包不提供客户素材、测绘工程、L3 角色、凭据、模型权重或第三方二进制。
+
+## YOLO and SAM score diagnostics
+
+For an explicitly supplied low score review queue, the optional diagnostic-only node is in [`bm_score_diagnostic`](bm_score_diagnostic/README.md). It runs YOLOv10 ONNX on CPU and SAM ViT-B on the explicit `sam_device` (default `xpu`) for each listed source frame and the same indexed candidate frame, checks paired PTS and time base, and records native RGB hashes, boxes, masks, weights, workflow, each actual device, ComfyUI prompt ID, and history references. XPU selection fails without CPU fallback when XPU is unavailable. A project-configured score mean may trigger human review. It never releases a candidate and never replaces full-frame Q0/Q1 review or user visual approval. SAM and YOLO are localization evidence only.

@@ -1,5 +1,7 @@
 # FV-03：3060 单帧远端入库与路线核验
 
+> 新建视频库和合成测试见 [API 模式](../../references/weknora-api.md)。API 模式下单帧脚本使用环境变量和通用回执，不传 `--login` 或 `--credential-file`。以下固定项目探针用 `BM_WEKNORA_MODE=host`。
+
 3060 是**上传端**：只发已校验帧包的原始 JPEG；不用在笔记本安装 Qwen，不要把它的 localhost 当作服务主机。必须把下面两件事分开：
 
 | 环节 | 实际执行者 | 通过条件 |

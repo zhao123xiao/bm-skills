@@ -8,7 +8,7 @@
 
 ## 1. 观测：锁定源片与目标身份
 
-从 `/mnt/d/3D-test/whitebox-plugin` 执行下列命令；`$SOURCE` 为原片、`$RUN` 是新运行目录，Windows 后端所读写的模型/目录必须在 `/mnt/<drive>/`。当前 FFmpeg 要支持 `-enc_time_base demux`。`inspect-models` 只测编译：必须确认每个启用模型的实际设备为 `ok`，不能据此说已完成推理。GPU 是本机首选尝试，若变更设备必须另开 run。不要默认把 XPU venv 当 OpenVINO venv。
+从 `<插件仓库根目录>` 执行下列命令；`$SOURCE` 为原片、`$RUN` 是新运行目录，Windows 后端所读写的模型/目录必须在 `/mnt/<drive>/`。当前 FFmpeg 要支持 `-enc_time_base demux`。`inspect-models` 只测编译：必须确认每个启用模型的实际设备为 `ok`，不能据此说已完成推理。GPU 是本机首选尝试，若变更设备必须另开 run。不要默认把 XPU venv 当 OpenVINO venv。
 
 ```bash
 ADAPTER=skill/bm-skills/tools/l3_motion_adapter.py

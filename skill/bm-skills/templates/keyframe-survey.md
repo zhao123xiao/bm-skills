@@ -57,7 +57,7 @@
 - 本帧光线空间分布：亮区、暗区、接收面、阴影方向/轮廓/范围/硬度；关联本镜时序事件（如有）：
 - measurements/estimates:
 
-| metric | reference value/interval | unit or relative basis | method | model comparison | relative error % | 5% target applies? | confidence |
+| metric | reference value/interval | unit or relative basis | method | model comparison | relative error | project target / receipt reference | confidence |
 |---|---|---|---|---|---:|---|---|
 
 - 该帧发现的具体缺陷 → 不在这里切图，去 `issues.md` 写行并回填 issue_id:

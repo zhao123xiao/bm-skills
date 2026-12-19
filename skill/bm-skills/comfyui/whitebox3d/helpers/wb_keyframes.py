@@ -5,7 +5,7 @@
 k-center（最远点）只用相对排序，跨片稳定。
 
 用法（必须用**系统 python**，它装了 OpenVINO）：
-  python wb_keyframes.py --video <mp4> --out keyframes.json [--every 1.0] [--k 14] [--cut-frames "110,190"]
+  python wb_keyframes.py --video <mp4> --out keyframes.json [--every 1.0] [--k 14] [--cut-frames "<cut_indices>"]
 """
 from __future__ import annotations
 import argparse, json, math, os

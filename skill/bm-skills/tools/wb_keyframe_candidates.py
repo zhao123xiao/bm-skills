@@ -10,7 +10,7 @@
   coverage               k-center 补点：直到镜头内每一帧到最近候选的距离 ≤ tau
 候选只是起点：快速横移/运动模糊段会让 coverage 补点过密，agent 按遮挡与机位变化取舍，其余标为过渡帧。
 
-用法：<venv313>\\Scripts\\python.exe -I wb_keyframe_candidates.py [--tau 0.06] [--peak-q 0.9] [--config video.json]
+用法：<venv313>\\Scripts\\python.exe -I wb_keyframe_candidates.py [--tau 0.06] [--peak-q 0.9] --config video.json
 输出：<out_root>\\<视频名>\\keyframes\\candidates.json / overview.jpg（全帧缩略图，候选红框）/ shot_SXX.jpg（候选大图）
 """
 import argparse, json, sys
@@ -182,4 +182,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ing.cli(main)

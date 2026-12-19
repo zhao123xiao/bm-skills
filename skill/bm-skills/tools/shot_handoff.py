@@ -169,6 +169,9 @@ def summarize(data: dict, input_dir: str | Path = ".") -> dict:
     for shot in data["shots"]:
         if not isinstance(shot, dict) or not shot.get("shot_id"):
             raise ValueError("each shot requires shot_id")
+        pending = shot.get("m0", {}).get("blockers", [])
+        if not isinstance(pending, list) or any(not isinstance(b, dict) for b in pending):
+            raise ValueError("M0 blockers must be an array of objects")
         task_plan, frozen = _task_plan(shot)
         blockers = [b for b in shot.get("m0", {}).get("blockers", [])
                     if isinstance(b, dict) and b.get("resolved") is not True]
@@ -193,7 +196,7 @@ def summarize(data: dict, input_dir: str | Path = ".") -> dict:
                 for field in ("frames_expected", "frames_reviewed", "coverage", "exposure_sha256"):
                     if receipts["Q0"].get(field) != receipts["Q1"].get(field):
                         issues["Q1"].append(f"Q0/Q1 {field} differs")
-            formal = (candidate.get("kind") == "formal" and shot.get("m0", {}).get("status") == "ready" and
+            formal = (candidate.get("kind") == "formal" and shot.get("m0", {}).get("status") == "ready" and not blockers and
                       not issues["Q0"] and not issues["Q1"])
             repair_routes = []
             for gate, receipt in receipts.items():
@@ -210,6 +213,7 @@ def summarize(data: dict, input_dir: str | Path = ".") -> dict:
                 "scene_signature": candidate.get("scene_signature"),
                 "parent_candidate_id": candidate.get("parent_candidate_id"),
                 "formal_eligible": formal,
+                "unresolved_m0_blockers": len(blockers),
                 "issues": issues,
                 "repair_routes": repair_routes,
             })

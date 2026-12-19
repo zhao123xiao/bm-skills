@@ -25,7 +25,7 @@
 复制原观察的 `observation_id`；另建分拣文件，不改 `reviews.json`。根字段 `reviews_sha256` 是原审核文件的字节哈希，`items` 是数组。每条写 `kind` 和 `basis`。可派项加 `feature`（可比较的特征）及 `recheck`（修后怎么复查）。Q1 只派 `visible_pose` / `motion_timing`；Q0 只派 `projection` / `shadow_geometry` / `light_event`；灯影须有不同的 `receiver`、`control`；时序类还要同镜头的证据窗 `window:[起,止]`（源片从 0 起算，两端含）。纯色差填 `color_only`，证据不够填 `unresolved_cause`，两类都不派制作。例：
 
 ```json
-{"observation_id":"R2N-A-ARM-SILHOUETTE-190","kind":"visible_pose","basis":"原片可见的一条深色抬臂斜过中央；候选出现完整 U 形","feature":"A 相对头肩的可见前臂边缘","recheck":"同机位复看三帧剪影；不要求另一臂或键面接触"}
+{"observation_id":"<原观察编号>","kind":"visible_pose","basis":"<同帧可见差异>","feature":"<可比较特征>","recheck":"<复核视角和时间范围>"}
 ```
 
 ```sh
@@ -47,4 +47,4 @@ python tools/repair_brief.py --manifest manifest.json --reviews reviews.json --d
 
 记录一行即可：`源 index0 / PTS | X 对原片 | Y 对原片 | 判据及最坏代价 | 未知`。另记板哈希、判词哈希、解盲映射和局部处置。外部实践见 [Open RV 的画面擦拭比较](https://openrv.readthedocs.io/en/latest/rv-manuals/rv-user-manual/rv-user-manual-chapter-four.html#comparing-images-with-wipes) 和 [Kitsu 的版本比较及帧注释](https://kitsu.cg-wire.com/guides/review-publishing/review/)；遮蔽版本、冻结判词是本技能的做法，不是上述工具的验收标准。
 
-实片反例（S03 钢琴师，父源 190–192）：只改一侧上臂，改前重渲与三帧存档 RGB 完全相同。独立审核解盲后：190 帧旧版前臂方向略接近，191 帧两版的前臂与头肩连成块、最难判断，192 帧也无法可靠排序。**撤回本轮修改，保留原问题**；不能只因角度变了，或因两帧没有可排出的胜者，就把改后记为更好。
+无法可靠排序时保留原问题与盲审记录。只有证据明确指向改善且未引入回归，才合入试改。

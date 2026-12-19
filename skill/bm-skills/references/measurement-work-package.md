@@ -1,6 +1,6 @@
 # 视频测绘工作包：关键帧测量 + 全解码帧制作索引
 
-> **当前默认测绘契约（2.0.0）**。统筹 Agent 负责镜头拆分并分派测绘；测绘 Agent 交付关键帧测绘 Markdown、全帧 Markdown 索引、问题清单和**两个**帧点集。旧 `asset-survey-contract.md` / `as_validate.py` 是可选的结构化 JSON 路径，不是默认门禁。拆帧布局与存储规则见 `references/frame-package.md`（唯一契约）。
+> **通用测绘方法（2.0.0）**。具体项目的交付文档、帧包和验收字段须先按 `references/policy-retrieval.md` 从 WeKnora 语义检索，再由模型结合当前任务综合。常见可复用产物包括关键帧测量、全帧索引、问题清单和机器可读帧身份记录。旧 `asset-survey-contract.md` / `as_validate.py` 是可选的结构化 JSON 路径，不是默认门禁。拆帧布局与存储规则见 `references/frame-package.md`（唯一契约）。
 
 ## 1. 目标与交付
 
@@ -57,7 +57,7 @@ python tools/prepare_measurement_package.py \
 6. **跨帧/跨镜关系**：同一资产身份依据、相机和场景参数是否可复用、共享点及相互矛盾的证据；不将矛盾参数平均掉。
 7. **测量状态和问题清单**：每项标 `observed / estimated / inferred / unknown`，写明方法、依据帧、假设、置信度或区间。视觉上"这块不对"的具体位置写到 `issues.md`（帧 + bbox），不在正文里描述完就结束。
 
-**禁止用缩略图做测量**。本项目（霸主-tar10）的旧测绘只用 648×270 缩略图做归一化估计，结果把内凹暗槽做成外凸层板、多出遮挡立柱、门洞透视不符。所有尺寸/角度/bbox 必须在原生 5184×2160 关键帧 PNG 上取；若沿用旧结论，必须注明"基于缩略图，待原生帧复核"并重新在原生帧上验证一遍。
+**禁止用缩略图做测量**。所有尺寸/角度/bbox 必须在项目源视频的原生分辨率关键帧上取；若沿用旧结论，必须注明"基于缩略图，待原生帧复核"并重新在原生帧上验证一遍。
 
 ### 必须区分的测量语义
 
@@ -109,11 +109,11 @@ python tools/prepare_measurement_package.py \
 
 在关键帧标出可见阴影轮廓/端点、投射方向、长度/范围、硬软变化及被遮挡/不可见状态；与几何资产分开记录。只凭阴影方向不能唯一恢复灯具数量、精确位置或功率，因此向场景 Agent 交付的是可复现的画面光影关系和预测依据，不伪称物理灯具测量。
 
-## 4. 5% 项目目标
+## 4. 项目容差与误差表达
 
-用户确认的规则是：对从视频测绘得到且可比较的场景尺寸、形状比例和相对间距，场景制作结果相对测绘参考值误差必须 **≤5%（含恰好 5.00%）**；超过 5% 即不通过，逐项判定且不得以总体平均值抵销。这里的 5% 是项目相对误差目标，不代表绝对米制精度，也不代表隐藏几何已被真值验证。
+每个项目需先从 WeKnora 经验库语义检索适用的尺寸、形状比例和相对间距口径，并由模型综合适用范围。此处只规定测量方法，不预设通过阈值。逐指标判断，不得以总体平均值抵销单项差异。检索冲突或无法确认适用范围时，写 `unknown` 并询问用户。
 
-对每个可量化指标记录：`measurement_name`、`reference_value`、`model_value`、`unit_or_basis`、`method`、`evidence_frame_ids`、`relative_error_pct`、`tolerance_pct=5`（适用时）、`confidence`、`assumptions`。对非零且同口径的量可用：
+对每个可量化指标记录：`measurement_name`、`reference_value`、`model_value`、`unit_or_basis`、`method`、`evidence_frame_ids`、`relative_error_pct`、`project_tolerance`（适用时，注明来源于本次检索/用户决定）、`confidence`、`assumptions`。对非零且同口径的量可用：
 
 ```text
 relative_error_pct = abs(model_value - reference_value) / abs(reference_value) * 100
@@ -121,7 +121,7 @@ relative_error_pct = abs(model_value - reference_value) / abs(reference_value) *
 
 百分比不适用于零值、类别型形状、角度接近零或边界不可辨的量；这类项目用角度差、归一化画面位置/轮廓差或形状类别一致性记录，并解释测量口径。不得把一项全局误差分数代替相机、尺寸、比例、位置、可见性和阴影等独立结果。
 
-对遮挡、低置信度、从未清楚显示的细节：记录 `inferred` 的预测形状/尺寸区间、依据帧和假设；在不与可见证据明显冲突时允许场景制作继续。不得声称该隐藏尺寸已经被视频独立验证到 5%。
+对遮挡、低置信度、从未清楚显示的细节：记录 `inferred` 的预测形状/尺寸区间、依据帧和假设；在不与可见证据明显冲突时允许场景制作继续。不得声称隐藏尺寸已被视频独立验证，也不得为其套用未检索确认的阈值。
 
 ## 5. 全解码帧制作索引
 

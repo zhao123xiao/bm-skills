@@ -3,7 +3,7 @@
 
 scene JSON 格式
 {
-  "project": "ocean-piano-11",
+  "project": "synthetic-room",
   "project_type": "剧场",
   "units": "m",
   "assets": [
